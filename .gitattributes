@@ -1,0 +1,22 @@
+# Enforce LF line endings for all text files (modules, scripts, rules, docs)
+* text=auto eol=lf
+
+*.plugin text eol=lf
+*.lpx text eol=lf
+*.sgmodule text eol=lf
+*.module text eol=lf
+*.js text eol=lf
+*.jq text eol=lf
+*.list text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.mp4 binary

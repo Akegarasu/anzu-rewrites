@@ -1,0 +1,10 @@
+{
+  "$schema_version": 1,
+  "repo": {
+    "owner": "Akegarasu",
+    "name": "anzu-rewrites",
+    "branch": "main",
+    "raw_base": "https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main"
+  },
+  "modules": []
+}

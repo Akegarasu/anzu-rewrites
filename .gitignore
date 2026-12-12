@@ -1,0 +1,20 @@
+# Local reference source code (read-only reference, never commit)
+Clash-Client/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+
+# Temporary diff / audit scratch artifacts
+.tmp/
+.cache/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
