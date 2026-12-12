@@ -2,10 +2,11 @@
 """Repository validator for anzu-rewrites (zero external dependencies).
 
 Enforces:
-1. registry.json schema & bidirectional consistency with modules/ and assets/
+1. registry.json (schema v2) integrity & bidirectional consistency with modules/ and assets/
+   - Supports origin: "upstream" (1 upstream), "composed" (1+ upstreams), "original" (0 upstreams)
 2. UTF-8 (no BOM), LF line endings, and anti-HTML-error-page sanity checks
 3. Zero third-party runtime asset URL leaks (strict self-hosting under raw_base)
-4. Clash (clash.md / Clash-Client) syntax & Loon/Surge family isolation checks
+4. Clash (clash.md / Clash-Client) syntax, Loon/Surge family isolation, and merge-conflict checks
 5. Static JavaScript security scanning on vendored scripts
 """
 
@@ -27,7 +28,8 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 VALID_FAMILIES = {"loon", "surge"}
-VALID_ORIGINS = {"upstream", "original"}
+VALID_ORIGINS = {"upstream", "composed", "original"}
+VALID_UPSTREAM_KINDS = {"module", "script", "rule", "jq", "mock"}
 VALID_ASSET_KINDS = {"script", "rule", "jq", "mock", "icon"}
 VALID_AUDIT_STATUSES = {"passed", "passed_with_patches"}
 
@@ -122,7 +124,6 @@ def is_classic_loon_script(line: str) -> bool:
     w0 = parts[0].lower()
     if w0 not in {"http-request", "http-response", "cron", "generic", "network-changed", "dns"}:
         return False
-    # Distinguish from Surge "name = type=..." where name might start with a keyword
     rest = parts[1].lstrip() if len(parts) > 1 else ""
     return not rest.startswith("=")
 
@@ -231,7 +232,6 @@ def validate_module_file(
     raw_base: str,
     rep: Reporter,
 ) -> None:
-    mod_id = mod["id"]
     family = mod["family"]
     rel_path = mod["path"]
     full_path = ROOT / rel_path
@@ -256,6 +256,8 @@ def validate_module_file(
     has_name_header = False
     section: str | None = None
     mitm_hosts_found: list[str] = []
+    seen_mitm_hosts: set[str] = set()
+    seen_argument_names: set[str] = set()
     classic_network_changed_count = 0
     saw_any_section = False
 
@@ -312,7 +314,15 @@ def validate_module_file(
             rep.error(scope, "Surge module contains newer Loon conditional syntax (triggers Loon mode in Clash)")
 
         # Section-specific checks
-        if section == "mitm":
+        if section == "argument":
+            if "=" in line:
+                arg_name = line.split("=", 1)[0].strip()
+                if arg_name in seen_argument_names:
+                    rep.error(scope, f"duplicate [Argument] name '{arg_name}' (likely merge collision)")
+                elif arg_name:
+                    seen_argument_names.add(arg_name)
+
+        elif section == "mitm":
             if "=" not in line:
                 rep.error(scope, "invalid [MITM] line (missing '=')")
                 continue
@@ -332,6 +342,16 @@ def validate_module_file(
                     if not host:
                         continue
                     mitm_hosts_found.append(host)
+                    norm_host = host.lower()
+                    if norm_host in seen_mitm_hosts:
+                        rep.warn(
+                            scope,
+                            "duplicate-mitm-host",
+                            f"duplicate [MITM] hostname entry '{host}' (deduplicate merged hosts)",
+                            allow_warnings,
+                        )
+                    else:
+                        seen_mitm_hosts.add(norm_host)
                     bare = host.lstrip("-").split(":", 1)[0].lower()
                     if not host.startswith("-") and bare in OVERBROAD_MITM_HOSTS:
                         rep.error(scope, f"overly broad MITM hostname not allowed: {host}")
@@ -365,7 +385,6 @@ def validate_module_file(
                 if not dtypes or "file" in dtypes:
                     for url in extract_kv_param(line, "data"):
                         check_self_hosted_url(url, raw_base, scope, "Map Local file data", registered_assets, rep, "assets/mock/")
-            # Loon newer syntax jq_file(...) / mock_file(...)
             for m in re.finditer(r"""\b(?:request|response)\.json\.jq_file\s*\(\s*["'`]([^"'`]+)["'`]\s*\)""", line):
                 check_self_hosted_url(m.group(1), raw_base, scope, "jq_file", registered_assets, rep, "assets/jq/")
             for m in re.finditer(
@@ -454,11 +473,9 @@ def validate_js_security(
     allow_warnings = set(audit.get("allow_warnings") or [])
     allow_net_hosts = {h.lower() for h in (audit.get("allow_network_hosts") or [])}
 
-    # Strip line & block comments for safer pattern checks
     code_no_block = re.sub(r"/\*[\s\S]*?\*/", " ", text)
     code_lines = []
     for line in code_no_block.split("\n"):
-        # Preserve URLs like https:// while removing standalone // comments
         cleaned = re.sub(r"(^|[\s;,({\[])//.*$", r"\1", line)
         code_lines.append(cleaned)
     code = "\n".join(code_lines)
@@ -499,7 +516,6 @@ def validate_js_security(
                 "script uses $httpClient, but audit.allow_network_hosts is empty in registry.json",
             )
         else:
-            # Verify any literal URLs inside script that look like outbound endpoints
             for m in re.finditer(r"""https?://[^\s"'`<>\\)]+""", code):
                 url = m.group(0)
                 host = (urlparse(url).hostname or "").lower()
@@ -614,23 +630,48 @@ def validate_registry(rep: Reporter) -> None:
             continue
         registered_module_paths.add(rel_path)
 
-        # Upstream metadata validation
-        upstream = mod.get("upstream")
-        if origin == "upstream":
-            if not isinstance(upstream, dict):
-                rep.error(scope, "origin='upstream' requires upstream object")
-            else:
-                u_url = upstream.get("url", "")
+        # Upstreams validation (Schema v2: upstreams[])
+        if "upstream" in mod:
+            rep.error(scope, "legacy field 'upstream' found; use 'upstreams' list (schema v2)")
+        upstreams = mod.get("upstreams")
+        upstream_labels: set[str] = set()
+        if not isinstance(upstreams, list):
+            rep.error(scope, "upstreams must be a list")
+            upstreams = []
+        else:
+            if origin == "original" and len(upstreams) != 0:
+                rep.error(scope, "origin='original' must have an empty upstreams list []")
+            elif origin == "upstream" and len(upstreams) != 1:
+                rep.error(scope, f"origin='upstream' must have exactly 1 entry in upstreams[] (got {len(upstreams)})")
+            elif origin == "composed" and len(upstreams) < 1:
+                rep.error(scope, "origin='composed' must have at least 1 entry in upstreams[]")
+
+            for u_idx, u in enumerate(upstreams):
+                u_scope = f"{scope}.upstreams[{u_idx}]"
+                if not isinstance(u, dict):
+                    rep.error(u_scope, "upstream entry must be an object")
+                    continue
+                label = u.get("label", "")
+                if not isinstance(label, str) or not ID_RE.match(label):
+                    rep.error(u_scope, f"invalid upstream label '{label}' (must be lowercase kebab-case)")
+                elif label in upstream_labels:
+                    rep.error(u_scope, f"duplicate upstream label '{label}' in module '{mod_id}'")
+                else:
+                    upstream_labels.add(label)
+
+                u_kind = u.get("kind", "module")
+                if u_kind not in VALID_UPSTREAM_KINDS:
+                    rep.error(u_scope, f"invalid upstream kind '{u_kind}'")
+
+                u_url = u.get("url", "")
                 if not isinstance(u_url, str) or not u_url.startswith(("http://", "https://")):
-                    rep.error(scope, "upstream.url must be an http(s) URL")
-                u_sha = upstream.get("upstream_sha256", "")
+                    rep.error(u_scope, "upstream.url must be an http(s) URL")
+                u_sha = u.get("upstream_sha256", "")
                 if not isinstance(u_sha, str) or not SHA256_RE.match(u_sha):
-                    rep.error(scope, "upstream.upstream_sha256 must be a 64-char lowercase hex SHA256")
-                u_date = upstream.get("fetched_at", "")
+                    rep.error(u_scope, "upstream.upstream_sha256 must be a 64-char lowercase hex SHA256")
+                u_date = u.get("fetched_at", "")
                 if not isinstance(u_date, str) or not DATE_RE.match(u_date):
-                    rep.error(scope, "upstream.fetched_at must be YYYY-MM-DD")
-        elif upstream is not None:
-            rep.error(scope, "origin='original' must have upstream=null")
+                    rep.error(u_scope, "upstream.fetched_at must be YYYY-MM-DD")
 
         # Audit metadata validation
         audit = mod.get("audit")
@@ -664,6 +705,14 @@ def validate_registry(rep: Reporter) -> None:
                 rep.error(a_scope, f"asset path must start with 'assets/' (got '{a_path}')")
                 continue
             registered_asset_paths.add(a_path)
+
+            from_upstream = asset.get("from_upstream")
+            if from_upstream is not None:
+                if not isinstance(from_upstream, str) or from_upstream not in upstream_labels:
+                    rep.error(
+                        a_scope,
+                        f"asset from_upstream '{from_upstream}' does not match any label in module's upstreams[]",
+                    )
 
             full_asset = ROOT / a_path
             if not full_asset.is_file():

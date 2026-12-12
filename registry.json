@@ -1,10 +1,166 @@
 {
-  "$schema_version": 1,
+  "$schema_version": 2,
   "repo": {
     "owner": "Akegarasu",
     "name": "anzu-rewrites",
     "branch": "main",
     "raw_base": "https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main"
   },
-  "modules": []
+  "modules": [
+    {
+      "id": "xiaohongshu",
+      "name": "小红书综合净化",
+      "family": "loon",
+      "path": "modules/loon/xiaohongshu.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "mist-whisper",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/mist-whisper/REDnote_remove_ads.lpx",
+          "author": "mist-whisper",
+          "homepage": "https://kelvinlab.wuyra.com",
+          "role": "主模块参考（长按去搜同款、评论区表情包与视频去水印规则）",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "5c27965ab94d708d0bd91a8fa8478ec47550c780dd9b2f45bd8551755f28675f",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "mist-whisper-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/mist-whisper/REDnote_remove_ads/resource_REDnote_remove_ads.js",
+          "author": "mist-whisper, fmz200, RuCu6, Baby",
+          "homepage": "https://kelvinlab.wuyra.com",
+          "role": "v3.9 核心 JS 基座（去广告、Live Photo x-expires 校验、评论双缓存、AI 地点贴纸过滤、相对时间前缀）",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "331cd2f54b43dc63642304e0bc8385730e8a8f7f93e4ee387924ef2081691910",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/rucu6/xiaohongshu.lpx",
+          "author": "RuCu6",
+          "homepage": "https://github.com/RuCu6",
+          "role": "新版 Loon 原生搜索页 JSON 重写与弹窗拦截规则",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "f5d93ffe46e6abb72314332f88b99d5b01a1ced8f1d7186d44de04e84b90aefa",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/xiaohongshu/rucu6_xiaohongshu.js",
+          "author": "RuCu6",
+          "homepage": "https://github.com/RuCu6",
+          "role": "ui/config 侧边栏清理、widgets_nbb/ncb、has_related_goods 与 v4 视频流广告过滤逻辑",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "c38d1edb0b923f15149741591a818e750e201be38994efcf897a7d52239bff97",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/RedNote.lpx",
+          "author": "sooyaaabo",
+          "homepage": "https://loonlab.103516.xyz/Plugin/",
+          "role": "广告域名补全（ads-img-al）与新版 Loon 语法整合参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "2460cf21742996af87530045dbf2a9aa6a35cdb7dd65d158202e48a2f6bff7a1",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "meichiny-feedtime",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/sooyaaabo/RedNote/loon_RedNote.feedtime.js",
+          "author": "meichiny",
+          "homepage": "https://github.com/meichiny/rednote-feed-time",
+          "role": "首页标题前精确发布时间格式逻辑",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "13528909510ff8ff43b1f0281508f517e01322cbf783d674a561434f0ae5a1fa",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ishowshu",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ishowshu/xhs.lpx",
+          "author": "ishowshu",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "推荐用户探索、IM 横幅与广告资源接口原生拦截",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "5d4f55b38cbdfb6386bd287ec6dc436eb3a571bd9559994c3488f085be0e4a21",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/xiaohongshu.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "精准广告/追踪域名（ads-vp5/apm-native/spider-tracker/rtbasia）与应用内更新弹窗拦截",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "0fa719e013e9181f128411383cdfc791ae21cd831e2fd9ea74da045e553be344",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ccyykk666-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/rednote_video_filter/ccyykk666_rednote_watermark.js",
+          "author": "ccyykk666",
+          "homepage": "https://github.com/ccyykk666",
+          "role": "有界 TTL 持久化缓存设计参考（上限 120 条 / 1 小时过期）",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "1de2f50f4e90775e4f9eedfc84318b202bdffb99e7e4fc75963fa40025c253b8",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/xiaohongshu/main.js",
+          "from_upstream": "mist-whisper-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/mist-whisper/REDnote_remove_ads/resource_REDnote_remove_ads.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "331cd2f54b43dc63642304e0bc8385730e8a8f7f93e4ee387924ef2081691910",
+          "patches": [
+            "剥离底部 9.5KB 未调用的 Env() 垫片，改用原生 $persistentStore（零 $httpClient / $notification）",
+            "融合 RuCu6 的 ui/config 侧边栏、widgets_nbb/ncb、has_related_goods 及 v4 视频流广告过滤，并融合 meichiny 标题前精确时间模式",
+            "吸收 ccyykk666 有界缓存与 1 小时 TTL 策略，防止持久化存储膨胀，并统一使用 anzu.xhs.* 键前缀",
+            "修复 Loon 对象传参 $argument 解析，将首页时间模式、画质增强、表情包转图、屏蔽视频、屏蔽热点、去评论搜索高亮全部改为可控开关",
+            "修复子评论视频无水印提取，移除无用的 fmz200 字段改名与伪造 author 标签"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/xiaohongshu.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/RedPaper.png",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "33cb27469e5ff4770cabf9f04ec0470a5624301b63631f7ca7fded8d705c3cb8",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "直接排除含 536 个 _0x 混淆标识符的 ddgksf2013/XiaoHongShuAds",
+        "剔除 mist-whisper 的 IP 属地代理分流规则（URL-REGEX PROXY）与 ishowshu 中偏激进的 gslb/mediacloud/fe/lng 封禁",
+        "仅保留国区 xiaohongshu.com 的 5 个精确 MITM 域名，不纳入 rnote.com",
+        "搜索页 4 接口、弹窗、长按去搜同款与探索推荐优先采用新版 Loon 原生 Rewrite/JQ，免 JS 启动开销",
+        "统一为单脚本入口避免 homefeed 多脚本覆盖冲突，并通过 Loon [Argument] 提供 7 项可视化设置开关"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-12",
+        "mitm_hosts": [
+          "ci.xiaohongshu.com",
+          "edith.xiaohongshu.com",
+          "rec.xiaohongshu.com",
+          "so.xiaohongshu.com",
+          "www.xiaohongshu.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；剥离 Env() 后零外部网络请求、零通知弹窗、零 $persistentStore.remove()；仅国区 5 精确域名 MITM。"
+      }
+    }
+  ]
 }

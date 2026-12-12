@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Upstream update checker for anzu-rewrites (zero external dependencies).
 
-Compares raw SHA256 hashes of live upstream modules and vendored assets
-against the upstream_sha256 recorded in registry.json.
+Supports single-upstream ("upstream") and multi-upstream ("composed") modules
+by comparing raw SHA256 hashes of all entries in upstreams[] and assets[]
+against registry.json.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_PATH = ROOT / "registry.json"
@@ -44,6 +46,12 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def url_suffix(url: str, default: str = ".txt") -> str:
+    path = urlparse(url).path
+    suffix = Path(path).suffix
+    return suffix if suffix and len(suffix) <= 12 else default
+
+
 def check_target(
     label: str,
     url: str,
@@ -51,17 +59,24 @@ def check_target(
     family: str,
     timeout: int,
     save_path: Path | None,
+    role: str | None = None,
+    from_upstream: str | None = None,
 ) -> dict[str, Any]:
     data, err = fetch_url(url, family, timeout)
+    base: dict[str, Any] = {
+        "label": label,
+        "url": url,
+        "recorded_sha256": recorded_sha,
+    }
+    if role:
+        base["role"] = role
+    if from_upstream:
+        base["from_upstream"] = from_upstream
+
     if err is not None or data is None:
-        return {
-            "label": label,
-            "url": url,
-            "status": "ERROR",
-            "recorded_sha256": recorded_sha,
-            "remote_sha256": None,
-            "error": err,
-        }
+        base.update({"status": "ERROR", "remote_sha256": None, "error": err})
+        return base
+
     remote_sha = sha256_hex(data)
     changed = remote_sha != recorded_sha
     saved_to: str | None = None
@@ -69,15 +84,16 @@ def check_target(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         save_path.write_bytes(data)
         saved_to = save_path.relative_to(ROOT).as_posix()
-    return {
-        "label": label,
-        "url": url,
-        "status": "CHANGED" if changed else "UNCHANGED",
-        "recorded_sha256": recorded_sha,
-        "remote_sha256": remote_sha,
-        "bytes": len(data),
-        "saved_to": saved_to,
-    }
+
+    base.update(
+        {
+            "status": "CHANGED" if changed else "UNCHANGED",
+            "remote_sha256": remote_sha,
+            "bytes": len(data),
+            "saved_to": saved_to,
+        }
+    )
+    return base
 
 
 def main() -> int:
@@ -118,16 +134,19 @@ def main() -> int:
             "items": [],
         }
 
-        if origin == "upstream" and isinstance(mod.get("upstream"), dict):
-            u = mod["upstream"]
-            save_path = (save_base / mod["path"]) if save_base else None
+        for u in mod.get("upstreams") or []:
+            u_label = u.get("label", "main")
+            u_kind = u.get("kind", "module")
+            u_url = u["url"]
+            save_path = (save_base / mod_id / "upstreams" / f"{u_label}{url_suffix(u_url)}") if save_base else None
             item = check_target(
-                label=f"module:{mod['path']}",
-                url=u["url"],
+                label=f"upstream:{u_kind}:{u_label}",
+                url=u_url,
                 recorded_sha=u["upstream_sha256"],
                 family=family,
                 timeout=args.timeout,
                 save_path=save_path,
+                role=u.get("role"),
             )
             mod_report["items"].append(item)
             any_changed |= item["status"] == "CHANGED"
@@ -137,14 +156,15 @@ def main() -> int:
             u_url = asset.get("upstream_url")
             if not u_url:
                 continue
-            save_path = (save_base / asset["path"]) if save_base else None
+            save_path = (save_base / mod_id / asset["path"]) if save_base else None
             item = check_target(
-                label=f"{asset['kind']}:{asset['path']}",
+                label=f"asset:{asset['kind']}:{asset['path']}",
                 url=u_url,
                 recorded_sha=asset["upstream_sha256"],
                 family=family,
                 timeout=args.timeout,
                 save_path=save_path,
+                from_upstream=asset.get("from_upstream"),
             )
             mod_report["items"].append(item)
             any_changed |= item["status"] == "CHANGED"
@@ -163,16 +183,19 @@ def main() -> int:
                 print("  (no upstream URLs tracked)")
             for item in mod_report["items"]:
                 status = item["status"]
+                note = f" [{item['role']}]" if item.get("role") else (
+                    f" [from:{item['from_upstream']}]" if item.get("from_upstream") else ""
+                )
                 if status == "UNCHANGED":
-                    print(f"  [UNCHANGED] {item['label']} ({item['remote_sha256'][:12]})")
+                    print(f"  [UNCHANGED] {item['label']}{note} ({item['remote_sha256'][:12]})")
                 elif status == "CHANGED":
                     extra = f" -> saved to {item['saved_to']}" if item.get("saved_to") else ""
                     print(
-                        f"  [CHANGED]   {item['label']} "
+                        f"  [CHANGED]   {item['label']}{note} "
                         f"({item['recorded_sha256'][:12]} -> {item['remote_sha256'][:12]}){extra}"
                     )
                 else:
-                    print(f"  [ERROR]     {item['label']}: {item['error']}")
+                    print(f"  [ERROR]     {item['label']}{note}: {item['error']}")
 
     if any_error:
         return 1

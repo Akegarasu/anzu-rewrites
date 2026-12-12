@@ -5,24 +5,25 @@
 ## 仓库原则
 
 - **零第三方运行时依赖**：所有模块引用的脚本、规则集、JQ、Mock 数据与图标均经审计并自托管至本仓库 `assets/`，统一使用 `https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/...`。
+- **支持三种维护形态**：单上游审计镜像（`upstream`）、同 App 多上游去重整合为自有模块（`composed`）、纯自研模块（`original`）。
 - **原生家族隔离**：Loon 模块放 `modules/loon/*.plugin`，Surge 模块放 `modules/surge/*.sgmodule`，避免跨家族解析导致的超时、MITM 与 `$done()` 语义偏差。
-- **完整上游溯源**：所有导入模块及其资产的上游 URL、原始 SHA256、审计记录与本地安全补丁均登记在 [`registry.json`](registry.json)，支持后续安全增量更新。
+- **完整多源上游溯源**：所有上游模块与资产的原始 URL、SHA256、职责角色、审计记录与本地安全补丁均登记在 [`registry.json`](registry.json)，支持后续按单源精确增量更新。
 
 ## 模块目录
 
-| 模块 ID | 名称 | 格式 | 来源 | Raw 链接 | 一键安装 |
+| 模块 ID | 名称 | 格式 | 形态 | Raw 链接 | 一键安装 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| _（尚未导入模块）_ | — | — | — | — | — |
+| `xiaohongshu` | 小红书综合净化 | Loon (`.plugin`) | `composed`（多源整合） | [xiaohongshu.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/xiaohongshu.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fxiaohongshu.plugin) |
 
 ## 目录结构
 
 ```text
 anzu-rewrites/
-├── AGENTS.md                   # Agent 审计、导入、更新与自托管操作规范
+├── AGENTS.md                   # Agent 审计、导入、多源整合、更新与自托管操作规范
 ├── registry.json               # 模块与资产上游溯源注册表（SSOT）
 ├── docs/
 │   ├── clash-module-syntax.md  # Clash 模块支持语法与源码级兼容参考
-│   └── audit-checklist.md      # 安全审计清单与红线标准
+│   └── audit-checklist.md      # 安全审计清单与多源整合审查标准
 ├── modules/
 │   ├── loon/                   # Loon 格式模块（*.plugin）
 │   └── surge/                  # Surge 格式模块（*.sgmodule）
@@ -34,7 +35,7 @@ anzu-rewrites/
 │   └── icons/                  # 自托管图标
 └── tools/
     ├── validate.py             # 全仓合规、自托管零逃逸与 JS 安全静态检查
-    └── check_updates.py        # 上游源码 SHA256 变更探测脚本
+    └── check_updates.py        # 多源上游 SHA256 变更探测脚本
 ```
 
 ## 常用命令
@@ -43,7 +44,7 @@ anzu-rewrites/
 # 运行全仓安全、自托管 URL 与 Clash 兼容性校验
 python tools/validate.py
 
-# 检查已导入模块及资产的上游更新（需要联网）
+# 检查所有上游来源及资产更新（需要联网）
 python tools/check_updates.py
-python tools/check_updates.py --id <module-id>
+python tools/check_updates.py --id <module-id> --save-dir .tmp/updates
 ```
