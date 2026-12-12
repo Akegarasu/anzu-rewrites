@@ -1,0 +1,68 @@
+#!name=百度贴吧综合净化
+#!desc=禁用百度 HTTPDNS、贴吧长连接 Socket 与第三方广告 SDK，移除开屏、看图模式、信息流与帖内 Protobuf/JSON 广告及直播卡片，支持可控精简首页导航、侧边栏、我的页面、搜索页及可选屏蔽推荐视频帖（仅 3 个精确域名 MITM，纯去广告不碰 Cookie）。
+#!author=Akegarasu (composed from app2smile, Kelee, ZenmoFeiShi, fmz200)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/tieba.png
+#!date=2026-12-12
+#!tag=去广告
+
+# =========================================================
+# @id: tieba
+# @origin: composed
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Tieba_remove_ads.lpx | author=可莉,app2smile | role=2026界面精简（sync/profile/sidebar/frsBottom/搜索）与Protobuf入口规则
+# @upstream[kelee-proto]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Tieba_remove_ads/kelee_tieba-proto.js | author=app2smile,可莉 | role=@protobuf-ts 2.10.0 贴吧 Protobuf 编解码与去广告核心
+# @upstream[app2smile-json]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/TB/app2smile_tieba-json.js | author=app2smile | role=c/s/sync关闭长连接与广告SDK、开屏/看图广告及JSON兜底去广
+# @upstream[zenmofeishi]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/TB.lpx | author=怎么肥事 | role=afd/mobads广告域名、livefeed横幅、ai_chatroom_guide与聊天订阅推广清理
+# @upstream[fmz200]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/BaiduTieba.lpx | author=fmz200 | role=getSplashAd/commonbatch/frs/threadlist匹配路径参考
+# @fetched-at: 2026-12-12
+# @audited-at: 2026-12-12
+# @local-patches: 剔除含eval的zirawell旧protobuf.js与泛域名*tieba*.baidu.com；修复Kelee字符串"false"真值导致视频帖开关失效的bug；补齐lcs_strategy关长连接与8项广告SDK禁用；补齐frs/threadlist与c.tieba路径；移除全部9处报错弹窗；全项接入[Argument]布尔开关
+# =========================================================
+
+[Argument]
+# --- local ---
+block_video = switch, false, tag=屏蔽推荐页视频帖, desc=开启后首页推荐标签仅保留图文帖
+clean_tabs = switch, true, tag=精简首页导航标签, desc=仅保留推荐、关注与侧边栏主导航入口
+clean_profile = switch, true, tag=精简侧边栏与我的页面, desc=移除我的页面与侧边栏的游戏、度小满、会员横幅与多余入口
+clean_search = switch, true, tag=净化搜索页推荐, desc=屏蔽搜索发现、热搜榜与搜索启动页推荐
+
+[Rule]
+# --- local ---
+# 禁用贴吧域名 QUIC 防止 HTTPS 流量绕过解密
+AND, ((PROTOCOL, QUIC), (DOMAIN, tiebac.baidu.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, tieba.baidu.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, c.tieba.baidu.com)), REJECT
+
+# --- from: zenmofeishi ---
+DOMAIN, afd.baidu.com, REJECT
+DOMAIN, mobads.baidu.com, REJECT
+
+# --- from: kelee ---
+# 拦截百度 HTTPDNS IP 防止绕过代理与 MITM
+IP-CIDR, 180.76.76.200/32, REJECT, no-resolve
+
+[Rewrite]
+# --- from: kelee ---
+request if ${url} ~= /^https?:\/\/tiebac\.baidu\.com\/c\/f\/forum\/getInterestClassList(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/tieba\.baidu\.com\/c\/f\/forum\/getForumAlbum(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/c\.tieba\.baidu\.com\/c\/f\/forum\/hotforum(?:\?|$)/i then reject_dict(200)
+
+# --- from: zenmofeishi ---
+request if ${url} ~= /^https?:\/\/tiebac\.baidu\.com\/c\/u\/chat\/getChatSubscriptionList(?:\?|$)/i then reject_dict(200)
+
+# --- from: kelee ---
+# 搜索页净化（受 clean_search 开关控制）
+request if ${url} ~= /^https?:\/\/tieba(?:c)?\.baidu\.com\/c\/f\/search\/discover(?:\?|$)/i && ${clean_search} == true then reject_dict(200)
+response if ${url} ~= /^https?:\/\/tieba\.baidu\.com\/mo\/q\/search\/startPage\?/i && ${clean_search} == true then response.body.mock("json", "{\"no\":0,\"error\":\"success\"}", 200)
+
+[Script]
+# --- from: app2smile-json ---
+# 核心配置、开屏/看图广告、页面精简与非 Protobuf JSON 兜底
+response if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/(?:c\/(?:s\/sync|f\/ad\/getSplashAd|f\/pb\/picpage|u\/user\/profile|f\/sidebar\/home|f\/frs\/frsBottom|f\/forum\/forumGuide)(?:\?|$)|livefeed\/feed(?:\?|$)|tiebaads\/commonbatch\?|c\/f\/(?:frs\/(?:page|threadlist|generalTabList)|pb\/page|excellent\/personalized)$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba/json.js", {${clean_tabs}, ${clean_profile}, ${clean_search}}) with tag="贴吧JSON配置与界面净化", requires_body=true, timeout=20
+
+# --- from: kelee ---
+# 信息流、吧内列表、贴内页与 FeedAd Protobuf 二进制去广告
+response if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/c\/(?:b\/ad\/adBid|f\/(?:excellent\/personalized|frs\/(?:page|threadlist|generalTabList)|ad\/getFeedAd|pb\/page))\?cmd=\d+/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba/proto.js", {${block_video}}) with tag="贴吧ProtoBuf去广告", requires_body=true, binary_body_mode=true, timeout=20
+
+[MITM]
+hostname = c.tieba.baidu.com, tieba.baidu.com, tiebac.baidu.com

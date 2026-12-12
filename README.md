@@ -15,6 +15,8 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `xiaohongshu` | 小红书综合净化 | Loon (`.plugin`) | `composed`（多源整合） | [xiaohongshu.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/xiaohongshu.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fxiaohongshu.plugin) |
 | `zhihu` | 知乎综合净化 | Loon (`.plugin`) | `composed`（多源整合） | [zhihu.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/zhihu.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fzhihu.plugin) |
+| `tieba` | 百度贴吧综合净化 | Loon (`.plugin`) | `composed`（多源整合） | [tieba.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/tieba.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Ftieba.plugin) |
+| `tieba-checkin` | 百度贴吧自动签到 | Loon (`.plugin`) | `upstream`（审计重写） | [tieba-checkin.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/tieba-checkin.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Ftieba-checkin.plugin) |
 
 ## 目录结构
 

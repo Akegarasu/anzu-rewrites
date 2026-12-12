@@ -1,0 +1,31 @@
+#!name=百度贴吧自动签到
+#!desc=独立贴吧自动签到模块：按需开启抓取 Cookie（获取成功后建议关闭抓取开关），每日按 Cron 定时自动签到所有关注的贴吧，仅与 tieba.baidu.com 官方接口通信。
+#!author=Akegarasu (adapted from ClydeTime, zirawell)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/tieba.png
+#!date=2026-12-12
+#!tag=签到
+
+# =========================================================
+# @id: tieba-checkin
+# @origin: upstream
+# @upstream[zirawell-tieba]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/tieba.lpx | author=zirawell,ClydeTime | role=贴吧 Cookie 抓取与每日签到参考
+# @fetched-at: 2026-12-12
+# @audited-at: 2026-12-12
+# @local-patches: 剥离8KB Env()垫片；修复上游全局请求体竞态、kw未URL编码与重复发包卡死超时bug；新增capture_cookie按需抓取开关、cron_exp自定义表达式与notify_mode通知模式
+# =========================================================
+
+[Argument]
+# --- local ---
+capture_cookie = switch, false, tag=抓取贴吧 Cookie, desc=首次使用或 Cookie 过期时开启，打开一次贴吧 App 提示成功后建议关闭
+enable_cron = switch, true, tag=启用定时自动签到, desc=按下方 Cron 表达式定时签到所有已关注贴吧
+cron_exp = input, "0 9 * * *", tag=签到定时表达式, desc=标准 5 位 Cron 表达式（默认每天 09:00 执行）
+notify_mode = select, "汇总通知", "仅失败时通知", "静默", tag=签到通知模式, desc=控制每日签到完成后的系统通知行为
+
+[Script]
+# --- from: zirawell-tieba ---
+request if ${url} ~= /^https?:\/\/(?:c\.)?tieba(?:c)?\.baidu\.com\/c\/u\/follow\/getFoldedMessageUserInfo/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba-checkin/main.js", {${notify_mode}}) with enable=${capture_cookie}, tag="百度贴吧获取Cookie", requires_body=false, timeout=10
+cron ${cron_exp} then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba-checkin/main.js", {${notify_mode}}) with enable=${enable_cron}, tag="百度贴吧每日签到", timeout=60
+
+[MITM]
+hostname = c.tieba.baidu.com, tiebac.baidu.com

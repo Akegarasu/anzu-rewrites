@@ -286,6 +286,187 @@
         "allow_warnings": [],
         "notes": "全部采纳来源经逐行人工与静态审计；零外部网络请求、零持久化存储、零通知弹窗；精确 9 域 MITM，保留 mqtt.zhihu.com 正常推送。"
       }
+    },
+    {
+      "id": "tieba",
+      "name": "百度贴吧综合净化",
+      "family": "loon",
+      "path": "modules/loon/tieba.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Tieba_remove_ads.lpx",
+          "author": "可莉, app2smile",
+          "homepage": "https://hub.kelee.one",
+          "role": "2026 界面精简（c/s/sync 48 项广告键、我的页面、侧边栏、吧底活动与搜索页净化）与 Protobuf 入口规则",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "7811c06aeda057411df51884d4ef0ab4ee8c7bd5899ae0f8033f1176d457e352",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee-proto",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Tieba_remove_ads/kelee_tieba-proto.js",
+          "author": "app2smile, 可莉",
+          "homepage": "https://github.com/app2smile/rules",
+          "role": "@protobuf-ts 2.10.0 贴吧 Protobuf 二进制去广告核心脚本",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "2ab9006be369e1083072ec49f4163245d8c385b0f3acc40910c2922454ebbd78",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "app2smile-json",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/TB/app2smile_tieba-json.js",
+          "author": "app2smile",
+          "homepage": "https://github.com/app2smile/rules",
+          "role": "关闭长连接 Socket（lcs_strategy）、禁用 8 项广告 SDK、开屏/看图模式广告及 JSON 兜底去广",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "91040c0d5bf906357829d8df344a3bdce00b59e6c24f255e54a2ef7a46d04c69",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zenmofeishi",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/TB.lpx",
+          "author": "怎么肥事",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "afd/mobads 广告域名、livefeed 横幅、ai_chatroom_guide 与聊天订阅推广拦截",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "bd3ed29a2a508511324e4942b975419a726b372b631e8fdf86f7db229afca133",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/BaiduTieba.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "getSplashAd、commonbatch、frs/threadlist 与 c.tieba 路径匹配参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "e67d20e3c18a3956d4fdd6e23f7a60fb0bf582603567df3658c91d9e1a4f80d5",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/tieba/proto.js",
+          "from_upstream": "kelee-proto",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Tieba_remove_ads/kelee_tieba-proto.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "2ab9006be369e1083072ec49f4163245d8c385b0f3acc40910c2922454ebbd78",
+          "patches": [
+            "保留经审计的 text-decoder 与 @protobuf-ts 2.10.0 编解码器及 34 个贴吧消息定义（零 eval、零网络请求、零混淆）",
+            "修复 Kelee 字符串 \"false\" 真值导致视频帖开关失效的 bug，改用原生布尔参数 block_video",
+            "移除 $notification.post 报错弹窗，并增加 Uint8Array 校验与异常兜底"
+          ]
+        },
+        {
+          "kind": "script",
+          "path": "assets/scripts/tieba/json.js",
+          "from_upstream": "app2smile-json",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/TB/app2smile_tieba-json.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "91040c0d5bf906357829d8df344a3bdce00b59e6c24f255e54a2ef7a46d04c69",
+          "patches": [
+            "移除全部 8 处 $notification.post 报错弹窗，改为静默日志",
+            "合并 Kelee 2026 c/s/sync 48 项广告键清理、user/profile、sidebar/home、frsBottom、forumGuide 与 ZenmoFeiShi livefeed/ai_chatroom_guide 清理",
+            "保留 app2smile 防绕过核心（lcs_strategy.conn_conf 关闭长连接 Socket + 8 项广告 SDK 初始化禁用），并接入 clean_tabs/clean_profile/clean_search 开关"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/tieba.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Tieba.png",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "067c89f6785e0fe2271779d4b2988c3da0c9fb58b593954cb03c27bda4bb561f",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "排除含 eval(\"require\") 的 zirawell 旧 protobuf.js 产物与宽泛 MITM *tieba*.baidu.com，仅保留 3 个精确域名",
+        "补齐 Kelee 漏掉的 frs/threadlist、getSplashAd、tiebaads/commonbatch、pb/picpage、c.tieba 路径及 lcs_strategy/广告 SDK 禁用",
+        "统一提供 4 个 Loon [Argument] 布尔开关（block_video 默认关闭，clean_tabs/clean_profile/clean_search 默认开启）",
+        "拦截 afd.baidu.com、mobads.baidu.com、百度 HTTPDNS 180.76.76.200/32 及贴吧域名 QUIC"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-12",
+        "mitm_hosts": [
+          "c.tieba.baidu.com",
+          "tieba.baidu.com",
+          "tiebac.baidu.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行与静态审计；proto.js 与 json.js 均零 eval、零外部网络请求、零持久化存储、零弹窗通知；仅 3 个精确域名 MITM。"
+      }
+    },
+    {
+      "id": "tieba-checkin",
+      "name": "百度贴吧自动签到",
+      "family": "loon",
+      "path": "modules/loon/tieba-checkin.plugin",
+      "origin": "upstream",
+      "upstreams": [
+        {
+          "label": "zirawell-tieba",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/tieba.lpx",
+          "author": "zirawell, ClydeTime",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "百度贴吧 Cookie 抓取与每日签到参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "f7657f480bac20b175961a940af1158c43850957be16dc5a6272ecb6be6e2497",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/tieba-checkin/main.js",
+          "from_upstream": "zirawell-tieba",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/zirawell/tieba/zirawell_tieba.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "0c2ab1d3e8c03e88e4af12b3b9cf49d9953c891774e78cd36929ac6ff98060ab",
+          "patches": [
+            "剥离 8KB Env() 垫片（移除 boxjs httpapi 与 update-pasteboard 剪贴板代码），改用原生 $httpClient/$persistentStore/$notification",
+            "修复上游全局请求体竞态、kw 未 encodeURIComponent、同步重复发包导致计数卡死超时与异常未调用 $done() 等 5 处 bug",
+            "改为并发 4 的有界工作池并支持瞬时失败单次重试，使用独立持久化键 anzu.tieba.cookie.v1",
+            "接入 notify_mode 通知模式与 capture_cookie 按需抓取开关，消除每次打开 App 重复弹 Cookie 提示"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/tieba.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Tieba.png",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "067c89f6785e0fe2271779d4b2988c3da0c9fb58b593954cb03c27bda4bb561f",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "拆分为独立签到模块，与去广告模块零规则重叠",
+        "新增 capture_cookie（默认关闭，按需开启抓取后关闭）、enable_cron、cron_exp 与 notify_mode 四个 [Argument] 控件"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-12",
+        "mitm_hosts": [
+          "c.tieba.baidu.com",
+          "tiebac.baidu.com"
+        ],
+        "allow_network_hosts": [
+          "tieba.baidu.com"
+        ],
+        "allow_warnings": [],
+        "notes": "签到脚本仅与 tieba.baidu.com 官方接口通信（/mo/q/newmoindex 与 /sign/add），Cookie 仅本地保存于 anzu.tieba.cookie.v1，无任何第三方数据外传；capture_cookie 默认关闭降低 MITM 暴露面。"
+      }
     }
   ]
 }
