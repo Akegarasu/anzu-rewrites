@@ -14,6 +14,7 @@
 | 模块 ID | 名称 | 格式 | 形态 | Raw 链接 | 一键安装 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `xiaohongshu` | 小红书综合净化 | Loon (`.plugin`) | `composed`（多源整合） | [xiaohongshu.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/xiaohongshu.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fxiaohongshu.plugin) |
+| `zhihu` | 知乎综合净化 | Loon (`.plugin`) | `composed`（多源整合） | [zhihu.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/zhihu.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fzhihu.plugin) |
 
 ## 目录结构
 

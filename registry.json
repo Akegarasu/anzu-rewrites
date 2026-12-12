@@ -161,6 +161,131 @@
         "allow_warnings": [],
         "notes": "全部采纳来源经逐行人工与静态审计；剥离 Env() 后零外部网络请求、零通知弹窗、零 $persistentStore.remove()；仅国区 5 精确域名 MITM。"
       }
+    },
+    {
+      "id": "zhihu",
+      "name": "知乎综合净化",
+      "family": "loon",
+      "path": "modules/loon/zhihu.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Zhihu_remove_ads.lpx",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "2026 新版知乎原生适配（17 项 HTTPDNS/QUIC 键清理、ComponentCard、回答内嵌卡片、直答、播客与搜索净化）",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "4f716d735fbb3a9edef05112eec6a6901b798d1aa2ad64dc0f64fb4819549e4a",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/rucu6/zhihu.lpx",
+          "author": "RuCu6, blackmatrix7",
+          "homepage": "https://github.com/RuCu6",
+          "role": "HTTPDNS 域名与直连 IP 拦截、网页/专栏去广告、热榜/关注/会员弹窗拦截",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "6d1460cd2a74bf051b1f1eb50d049db4b68398d7f3ee294078779a93d5ce11b9",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/zhihu/rucu6_zhihu.js",
+          "author": "RuCu6",
+          "homepage": "https://github.com/RuCu6",
+          "role": "经典信息流/热榜/问题列表/云端配置清理 JS 基座",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "f35efe4a539e1c69709ceffdcd220afc7563faa943b369ebd52238cb387f29e2",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/Beta/Zhihu.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "规则整合与响应清理补充参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "e0d4ea14c1c28e9a4c65c4f59fd956558b02c7633aed2b8345c4640ac4ba6d6d",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/zhihu.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "品牌静态广告（zhstatic）、精选评论广告与 AppView 推荐拦截补充",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "79732116ae0c65dfb9a0261e9d03ef1fa5147d460db9ad2637ab9ac1b81a8e5c",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/zirawell/zhihu/zirawell_zhihu.js",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "/api/cloud/config/all 旧云端配置路径兼容参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "ac5ba31a6f4f6c6cc3c5896f846ddb692268b3aa4c580c1b9996e9a786b44c23",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/zhihu/main.js",
+          "from_upstream": "rucu6-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/zhihu/rucu6_zhihu.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "f35efe4a539e1c69709ceffdcd220afc7563faa943b369ebd52238cb387f29e2",
+          "patches": [
+            "合并 Kelee 17 项 HTTPDNS/QUIC/TARS 键剥离、ComponentCard/common_card 双版本首页兼容与回答内嵌 card/ring_info/float_search_word 清理",
+            "修复上游 7 处运行期 bug（空 body 缺 return、gray_modeenable 拼写错误、无效 delete obj、market_card 未定义变量 item、多视频 ID 覆盖、/api/cloud/config/all 路径兼容与非数组 data.ad_info）",
+            "新增 link.zhihu.com 外链安全解码直跳（decodeURIComponent、保留 HTTPS、拒绝非 http/https 协议与 CRLF 注入）",
+            "全面接入 Loon [Argument] 对象传参开关（block_paid/clean_ring/clean_related/direct_link）"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/zhihu.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Zhihu.png",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "5a4b4576e7823e9f850e49fda2078975902e3fdef28983c20b8ce1c5a46dd28d",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "直接排除含 516 个 _0x 混淆标识符的 ddgksf2013/zhihu.ads 与失效 gist/泛匹配规则的 ddgksf2013/Zhihu.Adblock",
+        "剔除宽泛的 *.zhihu.com 通配符 MITM，收敛为 9 个与规则一一对应的精确子域名",
+        "剔除跨 App 易误杀的 USER-AGENT AVOS* 与可能影响私信/通知推送的 mqtt.zhihu.com 拦截",
+        "修正 Kelee 正则 (?:\\.zhihu)?\\.com 过宽与 categoryId=1%7D 边界，并消解 Kelee 与 RuCu6 在 config/all、topstory/recommend、root/tab、next-render、answers/v2 等接口的规则碰撞",
+        "提供 6 项 [Argument] 可视化开关（盐选付费、圈子、回答相关推荐、我的页面、搜索页推荐、外链安全直跳），全部默认开启"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-12",
+        "mitm_hosts": [
+          "api.zhihu.com",
+          "appcloud2.zhihu.com",
+          "link.zhihu.com",
+          "m-cloud.zhihu.com",
+          "page-info.zhihu.com",
+          "www.zhihu.com",
+          "zhida.zhihu.com",
+          "zhstatic.zhihu.com",
+          "zhuanlan.zhihu.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零外部网络请求、零持久化存储、零通知弹窗；精确 9 域 MITM，保留 mqtt.zhihu.com 正常推送。"
+      }
     }
   ]
 }
