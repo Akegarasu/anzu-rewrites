@@ -1,0 +1,105 @@
+#!name=网易云音乐综合净化
+#!desc=禁用网易云音乐 HTTPDNS、QUIC 与广告素材域名，移除开屏、免流弹窗、评论区横幅/挂件、播放页红点/直播、搜索热词与首页广告，支持自由隐藏底栏 4 项与首页 9 大模块，零伪 VIP、零共享会员、零外发请求。
+#!author=Akegarasu (composed from Keywos, RuCu6, Kelee, sooyaaabo, fmz200, zirawell)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/netease-music.png
+#!date=2026-12-12
+#!tag=去广告
+
+# =========================================================
+# @id: netease-music
+# @origin: composed
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/NeteaseCloudMusic_remove_ads.lpx | author=RuCu6,Keywos,可莉 | role=新版 Loon 规则与首页/底栏可视化参数基座
+# @upstream[sooyaaabo]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/NeteaseMusic.lpx | author=sooyaaabo | role=补充免流弹窗、广告域名与底栏“关注”开关
+# @upstream[sooyaaabo-ads]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/sooyaaabo/NeteaseMusic/loon_NeteaseMusic.ads.js | author=Keywos,sooyaaabo | role=EAPI AES-128-ECB 编解码与页面净化核心
+# @upstream[fmz200]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/NetEaseCloudMusic.lpx | author=fmz200 | role=httpdns.music.163.com 与 httpdns.n.netease.com 域名拦截补充
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/163music.lpx | author=zirawell | role=admusicpic、163jiasu 与 vipcenter/tspopup 弹窗拦截补充
+# @fetched-at: 2026-12-12
+# @audited-at: 2026-12-12
+# @local-patches: 拒绝含1.16MB混淆壳的mist-whisper/ShareVIP；剔除共享会员Cookie注入与静默伪VIP7逻辑；修复wyres.js 6处bug（含homepage/block/page漏前导斜杠与forEach返回undefined）；将评论关注按钮隐藏与未互关提示改为默认关闭的可选开关
+# =========================================================
+
+[Argument]
+# --- local ---
+hide_tab_roam = switch, false, tag=隐藏底栏-漫游, desc=隐藏底部导航栏的漫游标签
+hide_tab_note = switch, false, tag=隐藏底栏-笔记, desc=隐藏底部导航栏的笔记标签
+hide_tab_discovery = switch, false, tag=隐藏底栏-发现, desc=隐藏底部导航栏的发现标签
+hide_tab_follow = switch, false, tag=隐藏底栏-关注, desc=隐藏底部导航栏的关注标签
+hide_home_greeting = switch, false, tag=隐藏首页-问候语, desc=隐藏首页顶部问候语模块
+hide_home_rank = switch, false, tag=隐藏首页-排行榜, desc=隐藏首页排行榜模块
+hide_home_daily = switch, false, tag=隐藏首页-每日推荐, desc=隐藏首页每日推荐模块
+hide_home_playlist = switch, false, tag=隐藏首页-推荐歌单, desc=隐藏首页推荐歌单模块
+hide_home_recent = switch, false, tag=隐藏首页-最近常听, desc=隐藏首页最近常听模块
+hide_home_radar = switch, false, tag=隐藏首页-雷达歌单, desc=隐藏首页雷达歌单模块
+hide_home_partner = switch, false, tag=隐藏首页-音乐合伙人, desc=隐藏首页音乐合伙人模块
+hide_home_exclusive = switch, false, tag=隐藏首页-推荐专属歌单, desc=隐藏首页推荐专属歌单模块
+hide_home_personal = switch, false, tag=隐藏首页-你的专属歌单, desc=隐藏首页你的专属歌单模块
+hide_comment_follow = switch, false, tag=隐藏评论区关注按钮, desc=隐藏评论区每条评论右侧的关注按钮
+mark_not_following_back = switch, false, tag=标记未互关用户, desc=在关注列表中为未回关你的用户显示提示
+
+[Rule]
+# --- local ---
+AND, ((PROTOCOL, QUIC), (DOMAIN-SUFFIX, music.163.com)), REJECT
+
+# --- from: kelee ---
+DOMAIN, iadmat.nosdn.127.net, REJECT
+DOMAIN, iadmatapk.nosdn.127.net, REJECT
+DOMAIN, iadmusicmat.music.126.net, REJECT
+DOMAIN, iadmusicmatvideo.music.126.net, REJECT
+DOMAIN, ipv4.music.163.com, REJECT
+DOMAIN, ipv6.music.163.com, REJECT
+
+# --- from: fmz200 ---
+DOMAIN, httpdns.n.netease.com, REJECT
+DOMAIN, httpdns.music.163.com, REJECT
+
+# --- from: sooyaaabo ---
+DOMAIN, iad.g.163.com, REJECT
+DOMAIN, iad.service.163.org, REJECT
+DOMAIN, bdlog.tanx.com, REJECT
+
+# --- from: zirawell ---
+DOMAIN, admusicpic.music.126.net, REJECT
+DOMAIN-SUFFIX, 163jiasu.com, REJECT
+
+[Rewrite]
+# --- from: sooyaaabo ---
+# 开屏广告、免流弹窗与投放卡
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/x?e?api\/(?:ocpc\/)?ad(?:\/|\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/x?e?api\/sp\/flow\/popup/i then reject_dict(200)
+
+# --- from: kelee ---
+# 投放卡、运势/商城/云贝/侧栏小程序
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/x?e?api\/(?:delivery\/(?:batch-)?deliver|moment\/tab\/info\/|side-bar\/mini-program\/music-service\/account|yunbei\/account\/entrance\/)/i then reject_dict(200)
+
+# 播放页乐迷团/红点/分享引导/弹窗/直播入口/评论横幅/更新提示
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:community\/friends\/fans-group\/artist\/group\/|mine\/applet\/redpoint|music\/songshare\/text\/recommend\/|resniche\/position\/play\/new\/|resniche\/tspopup\/show|resource\/comments?\/musiciansaid\/|user\/sub\/artist)/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:ios\/version|mlivestream\/entrance\/playpage\/|link\/position\/show\/strategy|link\/scene\/show\/resource|v1\/content\/exposure\/comment\/banner\/)/i then reject_dict(200)
+
+# 搜索页默认词、热搜卡片、猜你喜欢与播客推荐
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/w?e?api\/(?:activity\/bonus\/playpage\/time\/query|resource-exposure\/|search\/(?:default|chart\/|rcmd\/keyword\/|specialkeyword\/))/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/my\/podcast\/tab\/recommend/i then reject_dict(200)
+
+# --- from: zirawell ---
+# 会员中心弹窗提示
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/w?e?api\/vipcenter\/tspopup\/get/i then reject_dict(200)
+
+[Script]
+# --- from: kelee ---
+# 评论区广告/提示/挂件与批量接口净化
+response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:batch|v2\/resource\/comment\/floor\/get)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js", {${hide_comment_follow}}) with tag="网易云批量与评论区净化", timeout=20, requires_body=true, binary_body_mode=true
+
+# 首页与推荐页模块化净化
+response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:homepage\/block\/page|link\/page\/rcmd\/(?:block\/resource\/multi\/refresh|resource\/show))/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js", {${hide_home_greeting}, ${hide_home_rank}, ${hide_home_daily}, ${hide_home_playlist}, ${hide_home_recent}, ${hide_home_radar}, ${hide_home_partner}, ${hide_home_exclusive}, ${hide_home_personal}}) with tag="网易云首页模块定制", timeout=20, requires_body=true, binary_body_mode=true
+
+# 底部导航栏定制与发现页去直播
+response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/link\/home\/framework\/tab/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js", {${hide_tab_roam}, ${hide_tab_note}, ${hide_tab_discovery}, ${hide_tab_follow}}) with tag="网易云底部导航栏定制", timeout=20, requires_body=true, binary_body_mode=true
+
+# 发现页横幅与我的页面横幅广告
+response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/link\/(?:page\/discovery|position)\/show\/resource/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js") with tag="网易云发现页与我的页去广", timeout=20, requires_body=true, binary_body_mode=true
+
+# 关注列表可选标记未互关用户（默认关闭，不触发脚本）
+response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/user\/follow\/users\/mixed\/get/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js", {${mark_not_following_back}}) with enable=${mark_not_following_back}, tag="网易云标记未互关用户", timeout=20, requires_body=true, binary_body_mode=true
+
+[MITM]
+hostname = interface*.music.163.com

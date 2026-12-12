@@ -467,6 +467,217 @@
         "allow_warnings": [],
         "notes": "签到脚本仅与 tieba.baidu.com 官方接口通信（/mo/q/newmoindex 与 /sign/add），Cookie 仅本地保存于 anzu.tieba.cookie.v1，无任何第三方数据外传；capture_cookie 默认关闭降低 MITM 暴露面。"
       }
+    },
+    {
+      "id": "netease-music",
+      "name": "网易云音乐综合净化",
+      "family": "loon",
+      "path": "modules/loon/netease-music.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/NeteaseCloudMusic_remove_ads.lpx",
+          "author": "RuCu6, Keywos, 可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "新版 Loon 规则与首页/底栏可视化参数基座",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "dde08321f32e763d5e1c1eb8bbbe382022d219feb3916abfa82200ab45881ef3",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/NeteaseMusic.lpx",
+          "author": "sooyaaabo",
+          "homepage": "https://loonlab.103516.xyz/Plugin/",
+          "role": "免流弹窗、广告域名与底栏“关注”开关补充",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "f1acf61b18a326a72787c15ef25f3ddf973b1a925e0bcae14fd2eeb033e2f948",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo-ads",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/sooyaaabo/NeteaseMusic/loon_NeteaseMusic.ads.js",
+          "author": "Keywos, sooyaaabo",
+          "homepage": "https://github.com/Keywos/rule",
+          "role": "EAPI AES-128-ECB 编解码与页面净化核心（含底栏关注支持）",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "628be0de389e78ca21cc367a7127f3dd453364c44571dab1b6fb1292bff011e4",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/NetEaseCloudMusic.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "httpdns.music.163.com 与 httpdns.n.netease.com 域名拦截补充",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "0d4d32818a4714156d3dbaf8d824af7f0afa0098a58f18120f9e558f312641b3",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/163music.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "admusicpic、163jiasu 与 vipcenter/tspopup 弹窗拦截补充",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "e3125eb9280671af15ed72b7c639fe3945c178752bcd9d5021243e74f9bc7e0d",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/netease-music/main.js",
+          "from_upstream": "sooyaaabo-ads",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/sooyaaabo/NeteaseMusic/loon_NeteaseMusic.ads.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "628be0de389e78ca21cc367a7127f3dd453364c44571dab1b6fb1292bff011e4",
+          "patches": [
+            "保留经审计的纯 CryptoJS AES-128-ECB（公开 EAPI 密钥 e82ckenh8dichen8，零 eval/零网络请求）",
+            "彻底剔除 /batch 与 vip/info 中静默伪造本地 VIP 7（oe()）的侵入逻辑",
+            "修复上游 6 处 bug（homepage/block/page 漏前导斜杠、forEach 返回 undefined 覆盖数组、x-aeapi 头大小写敏感、gzip 魔数校验、default 重复 $done）",
+            "全面接入 Loon [Argument] 对象传参开关（4 底栏 + 9 首页模块 + 评论关注按钮 + 未互关标记）"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/netease-music.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/NeteaseCloudMusic.png",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "350db482c5b6fcc431ccdb2af7378da1a7ada2f14810591b485626d7dcc40f25",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "直接拒绝含 1.16MB 重度混淆与 new Function/$httpClient 的 mist-whisper/ShareVIP.js",
+        "剔除 sooyaaabo 共享会员 Cookie 注入脚本与伪 VIP 逻辑，并规避 zirawell 拦截 vipauth/vip/info 误伤真会员的问题",
+        "拦截 ipv4/ipv6.music.163.com 强制回落至 interface*.music.163.com，缩减 MITM 范围并补齐 HTTPDNS 与广告域名拦截",
+        "全部 15 项自定义隐藏/增强选项均默认关闭（保持原布局），用户按需在 Clash 中开启"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-12",
+        "mitm_hosts": [
+          "interface*.music.163.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经格式化还原与逐行审计；仅使用公开 EAPI 静态密钥做本地 AES-ECB 解密与重加密，零 eval、零外部网络请求、零持久化存储、零通知弹窗。"
+      }
+    },
+    {
+      "id": "qidian",
+      "name": "起点读书综合净化",
+      "family": "loon",
+      "path": "modules/loon/qidian.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/QiDian_remove_ads.lpx",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "2026 新版起点请求拦截、阅文 A/B 实验屏蔽与 getconf/accountpage 清理",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "73c6e2839aeb27619a9f4fe28302b5bf710d7e7ddb34643775074590339d3c57",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "app2smile-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ddgksf2013/qidian/app2smile_qidian.js",
+          "author": "app2smile",
+          "homepage": "https://github.com/app2smile/rules",
+          "role": "禁止冷启动跳转精选页（deeplink/geturl）、书架悬浮广告与搜索用户增强",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "e599a063040ecb222ad5d4f8666157ef1ee31495aef6d87fb13453dce46f5c19",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/qidian.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "client/iosad、bookshelf/getad 与 assembly/toolbar 规则补充",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "df32705c3a9467e6307ade937178ca70bf7c222a52c5c80ac39092caae0ecd23",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/zirawell/qidian/zirawell_qidian.js",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "toolbar 活动按钮与 AccountBalance.Hints 清理参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "ded493e2acdff11c41bbf7e70bc7db94acd48cbe3a423294728e70978a6262db",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/QiDianReading.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "v2/adv/getadvlistbatch 路径补充参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "ea2c589c7c030a4e91db2257afc7e8d38f3eaa7784a8dc9375ffad5bfcc6f2c8",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/qidian/main.js",
+          "from_upstream": "app2smile-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ddgksf2013/qidian/app2smile_qidian.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "e599a063040ecb222ad5d4f8666157ef1ee31495aef6d87fb13453dce46f5c19",
+          "patches": [
+            "移除全部 8 处 $notification.post 报错弹窗并修复空 body 缺 return 导致的崩溃",
+            "合并 Kelee 2026 getconf 清理与 zirawell toolbar/AccountBalance.Hints 清理，并按原类型重置 TeenShowFreq",
+            "保留“我的”页面 Member/FunctionButtonList/BottomButtonList 常规按钮，仅清理 BenefitButtonList 与余额营销提示",
+            "全面接入 Loon [Argument] 对象传参开关（block_launch_bookstore/hide_daily_recommend/clean_mine）"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/qidian.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/QiDian.png",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "814b86ae5b1a5c165e98763586abfede8da1b2e12b199475105536dbb41e4873",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "不拦截 qidian.qpic.cn/qidian_common 避免误伤静态图与书封",
+        "将 Kelee 强拦的 checkin/simpleinfo 改为默认关闭的 hide_checkin 开关，默认保留书架每日签到入口",
+        "提供 5 项 [Argument] 可视化开关，精确 3 域 MITM（含 ywab.reader.qq.com 阅文 A/B 实验屏蔽），无通配符"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-12",
+        "mitm_hosts": [
+          "mage.if.qidian.com",
+          "magev6.if.qidian.com",
+          "ywab.reader.qq.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零外部网络请求、零持久化存储、零报错弹窗；精确 3 域 MITM。"
+      }
     }
   ]
 }

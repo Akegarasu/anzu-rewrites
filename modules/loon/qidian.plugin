@@ -1,0 +1,55 @@
+#!name=起点读书综合净化
+#!desc=禁用 WolfEye 私有 TCP 绕过与阅文 A/B 广告实验，移除开屏、书架悬浮/置顶、各类弹窗、搜索热词、每日导读与文末推广，支持禁止冷启动跳精选页与搜索用户增强，默认保留书架每日签到与“我的”常规按钮（仅 3 个精确域名 MITM）。
+#!author=Akegarasu (composed from Kelee, app2smile, zirawell, fmz200)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/qidian.png
+#!date=2026-12-12
+#!tag=去广告
+
+# =========================================================
+# @id: qidian
+# @origin: composed
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/QiDian_remove_ads.lpx | author=可莉 | role=2026新版起点请求拦截、阅文A/B实验屏蔽与getconf/accountpage清理
+# @upstream[app2smile-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ddgksf2013/qidian/app2smile_qidian.js | author=app2smile | role=禁止冷启动跳转精选页（deeplink）、书架悬浮广告与搜索用户增强
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/qidian.lpx | author=zirawell | role=client/iosad、bookshelf/getad与assembly/toolbar规则补充
+# @upstream[zirawell-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/zirawell/qidian/zirawell_qidian.js | author=zirawell | role=toolbar活动按钮与AccountBalance.Hints清理参考
+# @upstream[fmz200]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/QiDianReading.lpx | author=fmz200 | role=v2/adv/getadvlistbatch路径补充参考
+# @fetched-at: 2026-12-12
+# @audited-at: 2026-12-12
+# @local-patches: 不拦截qidian.qpic.cn避免误伤静态图；将checkin/simpleinfo改为默认关闭的可选开关以保留每日签到；移除上游8处报错弹窗并修复空body缺return崩溃；保留“我的”页面常规按钮；精确3域MITM无通配符
+# =========================================================
+
+[Argument]
+# --- local ---
+block_launch_bookstore = switch, true, tag=禁止冷启动跳转精选页, desc=冷启动时保持停留在书架页，不强制跳转到精选页
+hide_daily_recommend = switch, true, tag=隐藏每日导读与推书, desc=移除每日导读卡片与书架推荐书籍
+hide_chapter_end = switch, true, tag=隐藏章末广告与推广模块, desc=移除阅读页章末推广与免费领卡模块
+clean_mine = switch, true, tag=精简我的页面福利推广, desc=移除福利中心按钮与余额营销提示，保留常规功能与帮助入口
+hide_checkin = switch, false, tag=隐藏书架每日签到入口, desc=开启后隐藏书架顶部每日签到按钮（默认保留每日签到）
+
+[Rewrite]
+# --- from: kelee ---
+# 开屏广告、广告位批量接口、推送弹窗、搜索热词、青少年模式与阅文 A/B 实验
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/client\/(?:getsplashscreen|iosad)(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/adv\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/bookshelf\/(?:getad|getTopOperation)(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/push\/getdialog(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/message\/getpushedmessagelist(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/maintain\/playstrip(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/freshman\/bookshelfbtn(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/booksearch\/hotWords(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/young\/getconf(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/ywab\.reader\.qq\.com\/user\/experiments\/v\d+\?/i then reject_dict(200)
+
+# 可控推书、章末模块与书架每日签到入口
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/dailyrecommend\/recommendBook(?:\?|$)/i && ${hide_daily_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/followsubscribe\/showChapterEndModule(?:\?|$)/i && ${hide_chapter_end} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/checkin\/simpleinfo(?:\?|$)/i && ${hide_checkin} == true then reject_dict(200)
+
+[Script]
+# --- from: app2smile-script ---
+# 客户端全局配置、禁跳精选页、每日导读、书架悬浮广告、工具栏活动与我的页面净化
+response if ${url} ~= /^https:\/\/mage(?:v\d+)?\.if\.qidian\.com\/argus\/api\/v\d+\/(?:client\/getconf|deeplink\/geturl|dailyrecommend\/getdailyrecommend|bookshelf\/getHoverAdv|assembly\/toolbar|user\/getaccountpage)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/qidian/main.js", {${block_launch_bookstore}, ${hide_daily_recommend}, ${clean_mine}}) with tag="起点读书配置与界面净化", requires_body=true, timeout=20
+
+[MITM]
+hostname = mage.if.qidian.com, magev6.if.qidian.com, ywab.reader.qq.com
