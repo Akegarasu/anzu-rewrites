@@ -3,7 +3,7 @@
 // @upstream-url: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/mist-whisper/REDnote_remove_ads/resource_REDnote_remove_ads.js
 // @upstream-sha256: 331cd2f54b43dc63642304e0bc8385730e8a8f7f93e4ee387924ef2081691910
 // @audited-at: 2026-12-12
-// @local-patches: 1) 剥离 9.5KB 未调用 Env() 垫片，改用原生 $persistentStore；2) 合并 RuCu6 侧边栏/widgets/v4视频广告/has_related_goods 清理与 meichiny 标题时间风格；3) 吸收 ccyykk666 有界缓存与 TTL 清理；4) 全面接入 Loon [Argument] 对象传参开关（feed_time/block_video/block_hot/emoji_to_pic/image_quality/remove_search_highlight）；5) 修复子评论视频提取并清理无用 fmz200 字段改名。
+// @local-patches: 1) 剥离 9.5KB 未调用 Env() 垫片，改用原生 $persistentStore；2) 合并 RuCu6 侧边栏/widgets/v4视频广告/has_related_goods 清理与 meichiny 标题时间风格；3) 吸收 ccyykk666 有界缓存与 TTL 清理；4) 全面接入 Loon [Argument] 对象传参开关（feed_time/block_video/block_hot/emoji_to_pic/image_quality/remove_search_highlight）；5) 修复子评论视频提取、原图 PNG 字段级替换防 JSON 破坏，以及 null 广告字段防误杀。
 
 'use strict';
 
@@ -40,7 +40,7 @@
   const SPLASH_2090_END = 3818419199;   // 2090-12-31 23:59:59 UTC
 
   const IMAGE_ENHANCE_RE = {
-    ORIGINAL: /\?imageView2\/2[^&]*(?:&redImage\/frame\/0)/g,
+    ORIGINAL: /\?imageView2\/2[^"&\s]*(?:&redImage\/frame\/0)/g,
     WIDTH: /imageView2\/2\/w\/\d+\/format/g,
     HEIGHT: /imageView2\/2\/h\/\d+\/format/g,
   };
@@ -174,7 +174,7 @@
     const list = readStore(key, []);
     if (!Array.isArray(list)) return [];
     return list
-      .filter((item) => item && typeof item === 'object' && Number.isFinite(item.time) && now >= item.time && now - item.time < CACHE_TTL_MS)
+      .filter((item) => item && typeof item === 'object' && Number.isFinite(item.time) && item.time <= now + 5 * 60 * 1000 && now - item.time < CACHE_TTL_MS)
       .slice(-MAX_CACHE_ENTRIES);
   }
 
@@ -267,16 +267,37 @@
     }
   }
 
+  function enhanceImageUrl(str) {
+    if (typeof str !== 'string' || !str.includes('imageView2/2')) return str;
+    if (config.imageQuality === 'original') {
+      return str.replace(IMAGE_ENHANCE_RE.ORIGINAL, '?imageView2/0/format/png&redImage/frame/0');
+    }
+    return str
+      .replace(IMAGE_ENHANCE_RE.WIDTH, 'imageView2/2/w/2160/format')
+      .replace(IMAGE_ENHANCE_RE.HEIGHT, 'imageView2/2/h/2160/format');
+  }
+
+  function enhanceImagesNode(node) {
+    if (typeof node === 'string') return enhanceImageUrl(node);
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        node[i] = enhanceImagesNode(node[i]);
+      }
+      return node;
+    }
+    if (node && typeof node === 'object') {
+      const keys = Object.keys(node);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        node[k] = enhanceImagesNode(node[k]);
+      }
+    }
+    return node;
+  }
+
   function enhanceImagesList(imagesList) {
     if (!Array.isArray(imagesList) || config.imageQuality === 'default') return imagesList;
-    let jsonStr = JSON.stringify(imagesList);
-    if (config.imageQuality === 'original') {
-      jsonStr = jsonStr.replace(IMAGE_ENHANCE_RE.ORIGINAL, '?imageView2/0/format/png&redImage/frame/0');
-    } else {
-      jsonStr = jsonStr.replace(IMAGE_ENHANCE_RE.WIDTH, 'imageView2/2/w/2160/format');
-      jsonStr = jsonStr.replace(IMAGE_ENHANCE_RE.HEIGHT, 'imageView2/2/h/2160/format');
-    }
-    return safeJsonParse(jsonStr, imagesList);
+    return enhanceImagesNode(imagesList);
   }
 
   // ==================== 界面配置 / 开屏 / 小部件 ====================
@@ -445,9 +466,9 @@
     for (const item of dataObj.data) {
       if (!item) continue;
       if (item.model_type === 'live_v2') continue;
-      if (Object.prototype.hasOwnProperty.call(item, 'ads_info')) continue;
+      if (item.ads_info) continue;
       if (item.ad && item.ad.track_id) continue;
-      if (Object.prototype.hasOwnProperty.call(item, 'card_icon')) continue;
+      if (item.card_icon) continue;
       if (Array.isArray(item.note_attributes) && item.note_attributes.includes('goods')) continue;
       if (item.has_related_goods === true) continue;
       if (config.blockVideo && item.type !== 'normal') continue;
@@ -537,8 +558,15 @@
       return replaced;
     }
 
-    const noteIdMatch = url.match(/[?&]note_id=([^&]+)/i);
-    const reqNoteId = noteIdMatch ? decodeURIComponent(noteIdMatch[1]) : '';
+    const noteIdMatch = url.match(/[?&]note_id=([^&#]+)/i);
+    let reqNoteId = '';
+    if (noteIdMatch) {
+      try {
+        reqNoteId = decodeURIComponent(noteIdMatch[1]);
+      } catch (_) {
+        reqNoteId = noteIdMatch[1];
+      }
+    }
     const latestNoteId = valid[valid.length - 1].noteId || '';
     const scoped = reqNoteId
       ? valid.filter((e) => e.noteId === reqNoteId)
@@ -576,7 +604,7 @@
       if (!item) continue;
       // 过滤视频流中混入的广告或非笔记卡片
       if (item.model_type && item.model_type !== 'note') continue;
-      if (Object.prototype.hasOwnProperty.call(item, 'ad')) continue;
+      if (item.ad) continue;
 
       unlockMediaSave(item);
       enableFunctionSwitch(item, ['video_download']);
@@ -683,7 +711,17 @@
     const comments = dataObj.data.comments;
     if (!Array.isArray(comments) || !comments.length) return true;
 
-    const noteId = comments[0] && comments[0].note_id ? comments[0].note_id : '';
+    let noteId = comments[0] && comments[0].note_id ? String(comments[0].note_id) : '';
+    if (!noteId) {
+      const m = url.match(/[?&]note_id=([^&#]+)/i);
+      if (m) {
+        try {
+          noteId = decodeURIComponent(m[1]);
+        } catch (_) {
+          noteId = m[1];
+        }
+      }
+    }
     const livePhotos = [];
     const commentVideos = [];
 

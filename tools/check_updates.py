@@ -27,19 +27,55 @@ USER_AGENTS = {
     "default": "Mozilla/5.0 (compatible; anzu-rewrites-updater/1.0)",
 }
 
+HTML_PREFIXES = (
+    "<!doctype html",
+    "<html",
+    "<head",
+    "<body",
+    "<title",
+    "<meta",
+    "<script",
+)
 
-def fetch_url(url: str, family: str, timeout: int) -> tuple[bytes | None, str | None]:
+
+def looks_like_html_page(raw: bytes) -> bool:
+    head = raw[:512]
+    if head.startswith(b"\xef\xbb\xbf"):
+        head = head[3:]
+    text = head.decode("utf-8", errors="ignore").lstrip().lower()
+    return any(text.startswith(prefix) for prefix in HTML_PREFIXES)
+
+
+def format_save_path(save_path: Path) -> str:
+    try:
+        return save_path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return save_path.as_posix()
+
+
+def fetch_url(
+    url: str,
+    family: str,
+    timeout: int,
+    cache: dict[tuple[str, str], tuple[bytes | None, str | None]] | None = None,
+) -> tuple[bytes | None, str | None]:
+    cache_key = (family, url)
+    if cache is not None and cache_key in cache:
+        return cache[cache_key]
     ua = USER_AGENTS.get(family, USER_AGENTS["default"])
     req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "*/*"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.read(), None
+            result: tuple[bytes | None, str | None] = (resp.read(), None)
     except urllib.error.HTTPError as exc:
-        return None, f"HTTP {exc.code} {exc.reason}"
+        result = (None, f"HTTP {exc.code} {exc.reason}")
     except urllib.error.URLError as exc:
-        return None, f"URL error: {exc.reason}"
+        result = (None, f"URL error: {exc.reason}")
     except Exception as exc:
-        return None, str(exc)
+        result = (None, str(exc))
+    if cache is not None:
+        cache[cache_key] = result
+    return result
 
 
 def sha256_hex(data: bytes) -> str:
@@ -61,8 +97,10 @@ def check_target(
     save_path: Path | None,
     role: str | None = None,
     from_upstream: str | None = None,
+    allow_html: bool = False,
+    cache: dict[tuple[str, str], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
-    data, err = fetch_url(url, family, timeout)
+    data, err = fetch_url(url, family, timeout, cache=cache)
     base: dict[str, Any] = {
         "label": label,
         "url": url,
@@ -77,13 +115,17 @@ def check_target(
         base.update({"status": "ERROR", "remote_sha256": None, "error": err})
         return base
 
+    if not allow_html and looks_like_html_page(data):
+        base.update({"status": "ERROR", "remote_sha256": None, "error": "response looks like an HTML error/block page"})
+        return base
+
     remote_sha = sha256_hex(data)
     changed = remote_sha != recorded_sha
     saved_to: str | None = None
     if changed and save_path is not None:
         save_path.parent.mkdir(parents=True, exist_ok=True)
         save_path.write_bytes(data)
-        saved_to = save_path.relative_to(ROOT).as_posix()
+        saved_to = format_save_path(save_path)
 
     base.update(
         {
@@ -118,6 +160,7 @@ def main() -> int:
             return 1
 
     save_base = (ROOT / args.save_dir).resolve() if args.save_dir else None
+    fetch_cache: dict[tuple[str, str], tuple[bytes | None, str | None]] = {}
     results: list[dict[str, Any]] = []
     any_changed = False
     any_error = False
@@ -142,11 +185,13 @@ def main() -> int:
             item = check_target(
                 label=f"upstream:{u_kind}:{u_label}",
                 url=u_url,
-                recorded_sha=u["upstream_sha256"],
+                recorded_sha=u.get("upstream_sha256") or "",
                 family=family,
                 timeout=args.timeout,
                 save_path=save_path,
                 role=u.get("role"),
+                allow_html=(u_kind == "mock"),
+                cache=fetch_cache,
             )
             mod_report["items"].append(item)
             any_changed |= item["status"] == "CHANGED"
@@ -160,11 +205,13 @@ def main() -> int:
             item = check_target(
                 label=f"asset:{asset['kind']}:{asset['path']}",
                 url=u_url,
-                recorded_sha=asset["upstream_sha256"],
+                recorded_sha=asset.get("upstream_sha256") or "",
                 family=family,
                 timeout=args.timeout,
                 save_path=save_path,
                 from_upstream=asset.get("from_upstream"),
+                allow_html=(asset.get("kind") == "mock"),
+                cache=fetch_cache,
             )
             mod_report["items"].append(item)
             any_changed |= item["status"] == "CHANGED"

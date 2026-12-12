@@ -16,7 +16,7 @@ class FrsPageResIdl$Type extends MessageType{constructor(){super("FrsPageResIdl"
   const resStatus = typeof $response !== 'undefined' && $response
     ? ($response.status || $response.statusCode || 200)
     : 0;
-  if (resStatus !== 200) {
+  if (Number(resStatus) !== 200) {
     $done({});
     return;
   }
@@ -30,17 +30,20 @@ class FrsPageResIdl$Type extends MessageType{constructor(){super("FrsPageResIdl"
 
   const binaryBody = rawBody instanceof Uint8Array
     ? rawBody
-    : (rawBody.buffer ? new Uint8Array(rawBody.buffer) : null);
+    : ArrayBuffer.isView(rawBody)
+      ? new Uint8Array(rawBody.buffer, rawBody.byteOffset, rawBody.byteLength)
+      : (rawBody instanceof ArrayBuffer ? new Uint8Array(rawBody) : null);
   if (!binaryBody || binaryBody.length === 0) {
     $done({});
     return;
   }
 
+  const lowerUrl = url.toLowerCase();
   const blockVideo = parseBlockVideo();
   let outBody = null;
 
   try {
-    if (url.includes('frs/page')) {
+    if (lowerUrl.includes('frs/page')) {
       const msg = FrsPageResIdl.fromBinary(binaryBody, { readUnknownField: true });
       if (msg && msg.data) {
         removeGoodsInfo(msg.data.forum && msg.data.forum.bannerList && msg.data.forum.bannerList.app);
@@ -59,7 +62,7 @@ class FrsPageResIdl$Type extends MessageType{constructor(){super("FrsPageResIdl"
         }
         outBody = FrsPageResIdl.toBinary(msg);
       }
-    } else if (url.includes('ad/getFeedAd')) {
+    } else if (lowerUrl.includes('ad/getfeedad')) {
       const msg = GetFeedAdResIdl.fromBinary(binaryBody, { readUnknownField: true });
       const lists = msg && msg.data
         ? [msg.data.recom, msg.data.frs, msg.data.pbBanner, msg.data.pbComment].filter((arr) => Array.isArray(arr) && arr.length > 0)
@@ -68,7 +71,7 @@ class FrsPageResIdl$Type extends MessageType{constructor(){super("FrsPageResIdl"
         lists.forEach((arr) => removeGoodsInfo(arr));
         outBody = GetFeedAdResIdl.toBinary(msg);
       }
-    } else if (url.includes('b/ad/adBid')) {
+    } else if (lowerUrl.includes('b/ad/adbid')) {
       const msg = AdBidResIdl.fromBinary(binaryBody, { readUnknownField: true });
       if (msg && msg.data && msg.data.bannerList) {
         removeGoodsInfo(msg.data.bannerList.app);
@@ -77,8 +80,8 @@ class FrsPageResIdl$Type extends MessageType{constructor(){super("FrsPageResIdl"
         }
         outBody = AdBidResIdl.toBinary(msg);
       }
-    } else if (url.includes('pb/page')) {
-      if (url.includes('302001')) {
+    } else if (lowerUrl.includes('pb/page')) {
+      if (/[?&]cmd=302001(?:&|$)/i.test(url)) {
         const msg = PbPageResIdl.fromBinary(binaryBody, { readUnknownField: true });
         if (msg && msg.data) {
           removeGoodsInfo(msg.data.bannerList && msg.data.bannerList.app);
@@ -103,14 +106,14 @@ class FrsPageResIdl$Type extends MessageType{constructor(){super("FrsPageResIdl"
           }
           outBody = PbPageResIdl.toBinary(msg);
         }
-      } else if (url.includes('309751')) {
+      } else if (/[?&]cmd=309751(?:&|$)/i.test(url)) {
         const msg = PbListResIdl.fromBinary(binaryBody, { readUnknownField: true });
         if (msg && msg.data && msg.data.firstFloor && msg.data.firstFloor.novelRecomCard) {
           msg.data.firstFloor.novelRecomCard = null;
           outBody = PbListResIdl.toBinary(msg);
         }
       }
-    } else if (url.includes('excellent/personalized')) {
+    } else if (lowerUrl.includes('excellent/personalized')) {
       const msg = PersonalizedResIdl.fromBinary(binaryBody, { readUnknownField: true });
       if (msg && msg.data) {
         removeGoodsInfo(msg.data.bannerList && msg.data.bannerList.app);
@@ -120,13 +123,13 @@ class FrsPageResIdl$Type extends MessageType{constructor(){super("FrsPageResIdl"
         }
         outBody = PersonalizedResIdl.toBinary(msg);
       }
-    } else if (url.includes('frs/threadlist')) {
+    } else if (lowerUrl.includes('frs/threadlist')) {
       const msg = ThreadListResIdl.fromBinary(binaryBody, { readUnknownField: true });
       if (msg && msg.data) {
         removeGoodsInfo(msg.data.bannerList && msg.data.bannerList.app);
         outBody = ThreadListResIdl.toBinary(msg);
       }
-    } else if (url.includes('frs/generalTabList')) {
+    } else if (lowerUrl.includes('frs/generaltablist')) {
       const msg = GeneralTabListResIdl.fromBinary(binaryBody, { readUnknownField: true });
       if (msg && msg.data) {
         removeGoodsInfo(msg.data.appList);

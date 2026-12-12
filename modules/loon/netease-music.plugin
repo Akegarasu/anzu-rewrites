@@ -73,7 +73,7 @@ request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/x?e?api\/sp\/fl
 request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/x?e?api\/(?:delivery\/(?:batch-)?deliver|moment\/tab\/info\/|side-bar\/mini-program\/music-service\/account|yunbei\/account\/entrance\/)/i then reject_dict(200)
 
 # 播放页乐迷团/红点/分享引导/弹窗/直播入口/评论横幅/更新提示
-request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:community\/friends\/fans-group\/artist\/group\/|mine\/applet\/redpoint|music\/songshare\/text\/recommend\/|resniche\/position\/play\/new\/|resniche\/tspopup\/show|resource\/comments?\/musiciansaid\/|user\/sub\/artist)/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:community\/friends\/fans-group\/artist\/group\/|mine\/applet\/redpoint|music\/songshare\/text\/recommend\/|resniche\/position\/play\/new\/|resniche\/tspopup\/show|resource\/comments?\/musiciansaid\/|user\/sub\/artist(?:\/|\?|$))/i then reject_dict(200)
 request if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:ios\/version|mlivestream\/entrance\/playpage\/|link\/position\/show\/strategy|link\/scene\/show\/resource|v1\/content\/exposure\/comment\/banner\/)/i then reject_dict(200)
 
 # 搜索页默认词、热搜卡片、猜你喜欢与播客推荐
@@ -96,7 +96,7 @@ response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/(?:homep
 response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/link\/home\/framework\/tab/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js", {${hide_tab_roam}, ${hide_tab_note}, ${hide_tab_discovery}, ${hide_tab_follow}}) with tag="网易云底部导航栏定制", timeout=20, requires_body=true, binary_body_mode=true
 
 # 发现页横幅与我的页面横幅广告
-response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/link\/(?:page\/discovery|position)\/show\/resource/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js") with tag="网易云发现页与我的页去广", timeout=20, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/link\/(?:page\/discovery\/resource\/show|position\/show\/resource)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js") with tag="网易云发现页与我的页去广", timeout=20, requires_body=true, binary_body_mode=true
 
 # 关注列表可选标记未互关用户（默认关闭，不触发脚本）
 response if ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/eapi\/user\/follow\/users\/mixed\/get/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/netease-music/main.js", {${mark_not_following_back}}) with enable=${mark_not_following_back}, tag="网易云标记未互关用户", timeout=20, requires_body=true, binary_body_mode=true

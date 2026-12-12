@@ -27,6 +27,13 @@ hide_chapter_end = switch, true, tag=隐藏章末广告与推广模块, desc=移
 clean_mine = switch, true, tag=精简我的页面福利推广, desc=移除福利中心按钮与余额营销提示，保留常规功能与帮助入口
 hide_checkin = switch, false, tag=隐藏书架每日签到入口, desc=开启后隐藏书架顶部每日签到按钮（默认保留每日签到）
 
+[Rule]
+# --- local ---
+# 禁用 QUIC 防止 HTTPS 流量绕过解密
+AND, ((PROTOCOL, QUIC), (DOMAIN, mage.if.qidian.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, magev6.if.qidian.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, ywab.reader.qq.com)), REJECT
+
 [Rewrite]
 # --- from: kelee ---
 # 开屏广告、广告位批量接口、推送弹窗、搜索热词、青少年模式与阅文 A/B 实验

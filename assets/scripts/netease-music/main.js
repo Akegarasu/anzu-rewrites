@@ -3,7 +3,7 @@
 // @upstream-url: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/sooyaaabo/NeteaseMusic/loon_NeteaseMusic.ads.js
 // @upstream-sha256: 628be0de389e78ca21cc367a7127f3dd453364c44571dab1b6fb1292bff011e4
 // @audited-at: 2026-12-12
-// @local-patches: 1) 保留经审计的纯 CryptoJS AES-128-ECB（公开 EAPI 密钥 e82ckenh8dichen8，零 eval/零网络请求）；2) 彻底剔除静默伪造本地 VIP 7（oe()）逻辑；3) 修复 6 处上游 bug（homepage/block/page 漏前导斜杠、forEach 赋值 undefined、x-aeapi 头大小写敏感、gzip 魔数校验、default 分支重复 $done）；4) 全面接入 Loon [Argument] 对象开关（4 底栏 + 9 首页模块 + 评论关注按钮 + 未互关标记）。
+// @local-patches: 1) 保留经审计的纯 CryptoJS AES-128-ECB（公开 EAPI 密钥 e82ckenh8dichen8，零 eval/零网络请求）；2) 彻底剔除静默伪造本地 VIP 7（oe()）逻辑；3) 修复上游多处 bug（homepage/block/page 漏前导斜杠、forEach 赋值 undefined、/batch 中 /api/ad/get 嵌套误判、仅凭 gzip 魔数解压避免日志刷屏、avatarDetail 统一为 null、default 重复 $done）；4) 首页模块改用按开关剔除的黑名单策略（默认全关真正保留原布局），全面接入 Loon [Argument] 对象开关。
 
 (() => {
   // Audited CryptoJS AES-128-ECB (Keywos / EAPI key e82ckenh8dichen8)
@@ -23,17 +23,6 @@
   }
   const apiPath = pathMatch[1].toLowerCase();
 
-  function getHeaderCI(headers, name) {
-    if (!headers || typeof headers !== 'object') return '';
-    const target = name.toLowerCase();
-    for (const k of Object.keys(headers)) {
-      if (k.toLowerCase() === target) return String(headers[k] || '');
-    }
-    return '';
-  }
-
-  const isAeapi = getHeaderCI($request.headers, 'x-aeapi').toLowerCase() === 'true';
-
   function wordArrayToBytes(wa) {
     const out = new Uint8Array(wa.sigBytes);
     for (let i = 0; i < wa.sigBytes; i++) {
@@ -48,7 +37,7 @@
       if (!decrypted || decrypted.sigBytes <= 0) return null;
       const bytes = wordArrayToBytes(decrypted);
       const isGzipMagic = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
-      if ((isAeapi || isGzipMagic) && typeof $utils !== 'undefined' && $utils && typeof $utils.ungzip === 'function') {
+      if (isGzipMagic && typeof $utils !== 'undefined' && $utils && typeof $utils.ungzip === 'function') {
         const inflated = $utils.ungzip(bytes);
         if (inflated) {
           return JSON.parse(new TextDecoder('utf-8').decode(inflated));
@@ -106,40 +95,42 @@
     };
   }
 
-  function getAllowedHomeCodes(cfg) {
+  function getBlockedHomeCodes(cfg) {
     const map = [
-      ['PAGE_RECOMMEND_GREETING', !cfg.hideHomeGreeting],
-      ['PAGE_RECOMMEND_RANK', !cfg.hideHomeRank],
-      ['PAGE_RECOMMEND_DAILY_RECOMMEND', !cfg.hideHomeDaily],
-      ['PAGE_RECOMMEND_SPECIAL_CLOUD_VILLAGE_PLAYLIST', !cfg.hideHomePlaylist],
-      ['PAGE_RECOMMEND_SHORTCUT', !cfg.hideHomeRecent],
-      ['PAGE_RECOMMEND_RADAR', !cfg.hideHomeRadar],
-      ['HOMEPAGE_MUSIC_PARTNER', !cfg.hideHomePartner],
-      ['PAGE_RECOMMEND_MY_SHEET', !cfg.hideHomeExclusive],
-      ['PAGE_RECOMMEND_COMBINATION', !cfg.hideHomePersonal],
+      ['PAGE_RECOMMEND_GREETING', cfg.hideHomeGreeting],
+      ['PAGE_RECOMMEND_RANK', cfg.hideHomeRank],
+      ['PAGE_RECOMMEND_DAILY_RECOMMEND', cfg.hideHomeDaily],
+      ['PAGE_RECOMMEND_SPECIAL_CLOUD_VILLAGE_PLAYLIST', cfg.hideHomePlaylist],
+      ['PAGE_RECOMMEND_SHORTCUT', cfg.hideHomeRecent],
+      ['PAGE_RECOMMEND_RADAR', cfg.hideHomeRadar],
+      ['HOMEPAGE_MUSIC_PARTNER', cfg.hideHomePartner],
+      ['PAGE_RECOMMEND_MY_SHEET', cfg.hideHomeExclusive],
+      ['PAGE_RECOMMEND_COMBINATION', cfg.hideHomePersonal],
     ];
-    return new Set(map.filter(([, keep]) => keep).map(([code]) => code));
+    return new Set(map.filter(([, hide]) => hide).map(([code]) => code));
   }
 
   function cleanGreetingDsl(dslData) {
-    if (!dslData || typeof dslData !== 'object') return;
+    let changed = false;
+    if (!dslData || typeof dslData !== 'object') return false;
     for (const key of Object.keys(dslData)) {
       const list = dslData[key] && dslData[key].commonResourceList;
       if (!Array.isArray(list)) continue;
       for (const item of list) {
         if (!item || typeof item !== 'object') continue;
         if (item.summary || item.extraMap || item.title) {
-          if (item.summary) item.summary = '';
-          if (item.extraMap) item.extraMap = {};
-          if (item.trp_id) item.trp_id = '';
-          if (item.log) item.log = {};
-          if (item.icon) item.icon = '';
-          if (item.actionUrl) item.actionUrl = '';
-          if (item.s_ctrp) item.s_ctrp = '';
-          if (item.resourceType) item.resourceType = '';
+          if (item.summary) { item.summary = ''; changed = true; }
+          if (item.extraMap) { item.extraMap = {}; changed = true; }
+          if (item.trp_id) { item.trp_id = ''; changed = true; }
+          if (item.log) { item.log = {}; changed = true; }
+          if (item.icon) { item.icon = ''; changed = true; }
+          if (item.actionUrl) { item.actionUrl = ''; changed = true; }
+          if (item.s_ctrp) { item.s_ctrp = ''; changed = true; }
+          if (item.resourceType) { item.resourceType = ''; changed = true; }
         }
       }
     }
+    return changed;
   }
 
   function cleanCommentsList(comments, hideFollow) {
@@ -182,7 +173,15 @@
         };
         resetSub('/api/comment/tips/v2/get', { count: 0, offset: 0, records: [] });
         resetSub('/api/social/event/bff/ad/resources', {});
-        resetSub('/api/ad/get', { code: 200, ads: {} });
+        const adKey = '/api/ad/get';
+        if (data[adKey] && typeof data[adKey] === 'object') {
+          if (data[adKey].data !== undefined) {
+            data[adKey].data = { code: 200, ads: {} };
+          } else {
+            data[adKey] = { code: 200, ads: {} };
+          }
+          modified = true;
+        }
 
         const cKey = '/api/v2/resource/comments';
         if (data[cKey] && data[cKey].data && Array.isArray(data[cKey].data.comments)) {
@@ -218,7 +217,7 @@
           const oc = data.data.ownerComment;
           if (oc.user && typeof oc.user === 'object') {
             oc.user.vipRights = null;
-            oc.user.avatarDetail = {};
+            oc.user.avatarDetail = null;
           }
           oc.pendantData = null;
           modified = true;
@@ -308,23 +307,31 @@
       }
 
       case '/link/page/rcmd/resource/show': {
-        const allowed = getAllowedHomeCodes(cfg);
+        const blocked = getBlockedHomeCodes(cfg);
         if (data.data && Array.isArray(data.data.blocks)) {
-          data.data.blocks = data.data.blocks.filter((b) => b && allowed.has(b.bizCode));
+          if (blocked.size > 0) {
+            const nextBlocks = data.data.blocks.filter((b) => b && !blocked.has(b.bizCode));
+            if (nextBlocks.length !== data.data.blocks.length) {
+              data.data.blocks = nextBlocks;
+              modified = true;
+            }
+          }
           for (const blk of data.data.blocks) {
             if (blk && blk.bizCode === 'PAGE_RECOMMEND_GREETING') {
-              cleanGreetingDsl(blk.dslData);
+              if (cleanGreetingDsl(blk.dslData)) modified = true;
               break;
             }
           }
-          modified = true;
         }
-        if (data.data && typeof data.data.blockCodeOrderList === 'string') {
+        if (blocked.size > 0 && data.data && typeof data.data.blockCodeOrderList === 'string') {
           try {
             const arr = JSON.parse(data.data.blockCodeOrderList);
             if (Array.isArray(arr)) {
-              data.data.blockCodeOrderList = JSON.stringify(arr.filter((c) => allowed.has(c)));
-              modified = true;
+              const nextArr = arr.filter((c) => !blocked.has(c));
+              if (nextArr.length !== arr.length) {
+                data.data.blockCodeOrderList = JSON.stringify(nextArr);
+                modified = true;
+              }
             }
           } catch (_) {
             // ignore malformed order list
@@ -334,16 +341,21 @@
       }
 
       case '/link/page/rcmd/block/resource/multi/refresh': {
-        const allowed = getAllowedHomeCodes(cfg);
+        const blocked = getBlockedHomeCodes(cfg);
         if (Array.isArray(data.data)) {
-          data.data = data.data.filter((b) => b && allowed.has(b.blockCode));
+          if (blocked.size > 0) {
+            const nextList = data.data.filter((b) => b && !blocked.has(b.blockCode));
+            if (nextList.length !== data.data.length) {
+              data.data = nextList;
+              modified = true;
+            }
+          }
           for (const blk of data.data) {
             if (blk && blk.blockCode === 'PAGE_RECOMMEND_GREETING' && blk.block) {
-              cleanGreetingDsl(blk.block.dslData);
+              if (cleanGreetingDsl(blk.block.dslData)) modified = true;
               break;
             }
           }
-          modified = true;
         }
         break;
       }

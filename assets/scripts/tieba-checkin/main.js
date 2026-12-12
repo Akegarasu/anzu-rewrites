@@ -11,14 +11,20 @@
   const COOKIE_KEY = 'anzu.tieba.cookie.v1';
   const APP_TITLE = '百度贴吧签到';
   const HTTP_TIMEOUT_MS = 10000;
-  const CONCURRENCY = 4;
+  const CONCURRENCY = 3;
+  const RETRY_DELAY_MS = 400;
 
   const config = parseConfig();
 
   // ==================== 请求阶段：按需抓取 Cookie ====================
   if (typeof $request !== 'undefined' && $request) {
-    captureCookie();
-    $done({});
+    try {
+      captureCookie();
+    } catch (e) {
+      console.log('[tieba-checkin] capture error: ' + (e && e.message ? e.message : e));
+    } finally {
+      $done({});
+    }
     return;
   }
 
@@ -71,20 +77,42 @@
     return '';
   }
 
+  function extractAuthCookie(rawCookie) {
+    if (typeof rawCookie !== 'string' || !rawCookie) return '';
+    const keep = new Map();
+    for (const part of rawCookie.split(';')) {
+      const eq = part.indexOf('=');
+      if (eq === -1) continue;
+      const key = part.slice(0, eq).trim();
+      const val = part.slice(eq + 1).trim();
+      if ((key === 'BDUSS' || key === 'STOKEN') && val) {
+        keep.set(key, val);
+      }
+    }
+    if (!keep.has('BDUSS')) return '';
+    const pairs = ['BDUSS=' + keep.get('BDUSS')];
+    if (keep.has('STOKEN')) pairs.push('STOKEN=' + keep.get('STOKEN'));
+    return pairs.join('; ');
+  }
+
   function captureCookie() {
-    const cookie = getHeaderCaseInsensitive($request.headers, 'cookie').trim();
-    if (!cookie || !cookie.includes('BDUSS=')) {
+    const rawCookie = getHeaderCaseInsensitive($request.headers, 'cookie').trim();
+    const cookie = extractAuthCookie(rawCookie);
+    if (!cookie) {
       return;
     }
-    const existing = safeReadStore(COOKIE_KEY);
-    if (existing === cookie) {
+    const existingRaw = safeReadStore(COOKIE_KEY);
+    const existingNorm = extractAuthCookie(existingRaw) || existingRaw;
+    if (existingNorm === cookie && existingRaw === cookie) {
       console.log('[tieba-checkin] Cookie unchanged');
       return;
     }
     const ok = safeWriteStore(COOKIE_KEY, cookie);
     if (ok) {
       console.log('[tieba-checkin] Cookie saved');
-      notify(APP_TITLE, existing ? 'Cookie 已更新' : '首次获取 Cookie 成功', '建议回到模块设置关闭「抓取贴吧 Cookie」开关。');
+      if (existingNorm !== cookie) {
+        notify(APP_TITLE, existingRaw ? 'Cookie 已更新' : '首次获取 Cookie 成功', '建议回到模块设置关闭「抓取贴吧 Cookie」开关。');
+      }
     } else {
       console.log('[tieba-checkin] Cookie write failed');
       notify(APP_TITLE, 'Cookie 保存失败', '无法写入本地持久化存储');
@@ -190,6 +218,10 @@
     }
   }
 
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
   async function signForumWithRetry(bar, tbs, cookie) {
     const name = bar && bar.forum_name ? String(bar.forum_name) : '';
     if (!name) return { name: '(未知)', status: 'failed', detail: '缺少吧名' };
@@ -199,6 +231,7 @@
 
     let lastRes = await signForumOnce(name, tbs, cookie);
     if (lastRes.status === 'failed' && lastRes.retryable) {
+      await sleep(RETRY_DELAY_MS);
       lastRes = await signForumOnce(name, tbs, cookie);
     }
     return lastRes;

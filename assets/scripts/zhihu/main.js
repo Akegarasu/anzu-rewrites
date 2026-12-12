@@ -3,7 +3,7 @@
 // @upstream-url: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/zhihu/rucu6_zhihu.js
 // @upstream-sha256: f35efe4a539e1c69709ceffdcd220afc7563faa943b369ebd52238cb387f29e2
 // @audited-at: 2026-12-12
-// @local-patches: 1) 合并 Kelee 2026 新版逻辑（17项 HTTPDNS/QUIC 键清理、ComponentCard 与 common_card 双版本兼容、回答内嵌 card/ring_info/float_search_word 清理）；2) 修复上游 7 处运行期 bug（空 body 缺 return、gray_modeenable 拼写错误、无效 delete obj、market_card 未定义 item、多视频 ID 覆盖、/api/cloud/config/all 兼容、非数组 data.ad_info）；3) 新增 link.zhihu.com 外链安全解码直跳（保留 HTTPS 与协议校验）；4) 全面接入 Loon [Argument] 对象传参开关。
+// @local-patches: 1) 合并 Kelee 2026 新版逻辑（17项 HTTPDNS/QUIC 键清理、ComponentCard 与 common_card 双版本兼容、回答内嵌 card/ring_info/float_search_word 清理）；2) 修复上游运行期 bug（空 body 缺 return、gray_modeenable 拼写错误、无效 delete obj、market_card 未定义 item、按近似数值精准还原大整数视频 ID 防错位、/api/cloud/config/all 兼容、非数组 data.ad_info、收窄 ad 类型匹配与 null 防误杀）；3) 新增 link.zhihu.com 外链安全解码直跳（保留 HTTPS、截断 fragment、防自跳与协议校验）；4) 全面接入 Loon [Argument] 对象传参开关。
 
 'use strict';
 
@@ -145,7 +145,7 @@
       $done({});
       return;
     }
-    const match = reqUrl.match(/[?&]target=([^&]+)/i);
+    const match = reqUrl.match(/[?&]target=([^&#]+)/i);
     if (!match || !match[1]) {
       $done({});
       return;
@@ -158,6 +158,10 @@
       return;
     }
     if (!target || /[\r\n\x00-\x1f\x7f]/.test(target) || !/^https?:\/\/[^/\s]+/i.test(target)) {
+      $done({});
+      return;
+    }
+    if (/^https?:\/\/link\.zhihu\.com(?:[/?#:]|$)/i.test(target)) {
       $done({});
       return;
     }
@@ -278,14 +282,22 @@
     return '';
   }
 
-  function extractRawVideoIds(bodyText) {
-    const ids = [];
-    const re = /"feed_content"\s*:\s*\{\s*"video"\s*:\s*\{\s*"id"\s*:\s*(\d+)/g;
+  function buildLargeIntIdMap(bodyText) {
+    const map = new Map();
+    const re = /(?:^|[,{\s])"id"\s*:\s*(\d{16,})(?=\s*[,}])/g;
     let m;
     while ((m = re.exec(bodyText)) !== null) {
-      ids.push(m[1]);
+      const exact = m[1];
+      const approx = Number(exact);
+      if (!Number.isFinite(approx) || Number.isSafeInteger(approx)) continue;
+      let bucket = map.get(approx);
+      if (!bucket) {
+        bucket = [];
+        map.set(approx, bucket);
+      }
+      if (!bucket.includes(exact)) bucket.push(exact);
     }
-    return ids;
+    return map;
   }
 
   function cleanTopstoryRecommend(dataObj, bodyText) {
@@ -305,8 +317,7 @@
       return true;
     }
 
-    const rawVideoIds = extractRawVideoIds(bodyText);
-    let rawVideoCursor = 0;
+    const largeIdMap = buildLargeIntIdMap(bodyText);
 
     dataObj.data = dataObj.data.filter((item) => {
       if (!item || typeof item !== 'object') return false;
@@ -339,10 +350,10 @@
             const videoId = getQueryParam(video.customized_page_url, 'videoID');
             if (videoId) video.id = videoId;
           }
-        } else if (cc && cc.feed_content && cc.feed_content.video && cc.feed_content.video.id !== undefined) {
-          if (rawVideoCursor < rawVideoIds.length) {
-            cc.feed_content.video.id = rawVideoIds[rawVideoCursor];
-            rawVideoCursor += 1;
+        } else if (cc && cc.feed_content && cc.feed_content.video && typeof cc.feed_content.video.id === 'number' && !Number.isSafeInteger(cc.feed_content.video.id)) {
+          const candidates = largeIdMap.get(cc.feed_content.video.id);
+          if (candidates && candidates.length) {
+            cc.feed_content.video.id = candidates[0];
           }
         }
         return true;
@@ -367,7 +378,7 @@
 
   function cleanHotTotal(dataObj) {
     if (!Array.isArray(dataObj.data) || !dataObj.data.length) return false;
-    dataObj.data = dataObj.data.filter((i) => i && !Object.prototype.hasOwnProperty.call(i, 'ad'));
+    dataObj.data = dataObj.data.filter((i) => i && !i.ad);
     return true;
   }
 
@@ -380,6 +391,10 @@
   // ==================== 问题列表、下一个回答与详情页 ====================
   function isPaidType(val) {
     return typeof val === 'string' && val.toLowerCase().includes('paid');
+  }
+
+  function isAdType(val) {
+    return typeof val === 'string' && /(?:^|[_-])(?:ads?|adverts?|advertisement|adcard|adjson)(?:$|[_-]|\d)/i.test(val);
   }
 
   function cleanQuestions(dataObj) {
@@ -399,8 +414,8 @@
     dataObj.data = dataObj.data.filter((i) => {
       const origin = i && i.origin_data;
       if (!origin) return true;
-      if (typeof origin.type === 'string' && origin.type.includes('ad')) return false;
-      if (typeof origin.resource_type === 'string' && origin.resource_type.includes('ad')) return false;
+      if (isAdType(origin.type)) return false;
+      if (isAdType(origin.resource_type)) return false;
       if (config.cleanRelated && origin.next_guide && typeof origin.next_guide.title === 'string' && origin.next_guide.title.includes('推荐')) {
         return false;
       }
@@ -414,7 +429,7 @@
     if (!Array.isArray(list) || !list.length) return false;
     dataObj.data.data = list.filter((i) => {
       if (!i) return false;
-      if (typeof i.type === 'string' && i.type.includes('ad')) return false;
+      if (isAdType(i.type)) return false;
       if (config.blockPaid && i.data && isPaidType(i.data.answer_type)) return false;
       return true;
     });
@@ -429,7 +444,7 @@
     dataObj.data = dataObj.data.filter((i) => {
       if (!i) return false;
       if (i.adjson || i.section_info || i.tips) return false;
-      if (typeof i.type === 'string' && i.type.includes('ad')) return false;
+      if (isAdType(i.type)) return false;
       if (config.blockPaid && isPaidType(i.business_type)) return false;
       if (config.cleanRelated && Array.isArray(i.biz_type_list)) {
         if (i.biz_type_list.includes('article') || i.biz_type_list.includes('content')) return false;

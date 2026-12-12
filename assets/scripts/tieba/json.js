@@ -119,35 +119,36 @@
   const BLOCKED_GRID_TITLES = new Set(['游戏大厅', '预约管理', '领话费', '短故事']);
   const BLOCKED_ZONE_TYPES = new Set(['commerce', 'banner', 'game']);
 
+  const lowerUrl = url.toLowerCase();
   let modified = false;
 
-  if (url.includes('c/s/sync')) {
+  if (lowerUrl.includes('c/s/sync')) {
     modified = cleanSync(body);
-  } else if (url.includes('c/f/ad/getSplashAd')) {
+  } else if (lowerUrl.includes('c/f/ad/getsplashad')) {
     modified = cleanSplashAd(body);
-  } else if (url.includes('tiebaads/commonbatch')) {
+  } else if (lowerUrl.includes('tiebaads/commonbatch')) {
     modified = cleanCommonBatch(body);
-  } else if (url.includes('c/f/pb/picpage')) {
+  } else if (lowerUrl.includes('c/f/pb/picpage')) {
     modified = cleanPicPage(body);
-  } else if (url.includes('c/u/user/profile')) {
+  } else if (lowerUrl.includes('c/u/user/profile')) {
     modified = cleanUserProfile(body);
-  } else if (url.includes('c/f/sidebar/home')) {
+  } else if (lowerUrl.includes('c/f/sidebar/home')) {
     modified = cleanSidebarHome(body);
-  } else if (url.includes('c/f/frs/frsBottom')) {
+  } else if (lowerUrl.includes('c/f/frs/frsbottom')) {
     modified = cleanFrsBottom(body);
-  } else if (url.includes('c/f/forum/forumGuide')) {
+  } else if (lowerUrl.includes('c/f/forum/forumguide')) {
     modified = cleanForumGuide(body);
-  } else if (url.includes('livefeed/feed')) {
+  } else if (lowerUrl.includes('livefeed/feed')) {
     modified = cleanLiveFeed(body);
-  } else if (url.includes('c/f/frs/page')) {
+  } else if (lowerUrl.includes('c/f/frs/page')) {
     modified = cleanFrsPageJson(body);
-  } else if (url.includes('c/f/frs/threadlist')) {
+  } else if (lowerUrl.includes('c/f/frs/threadlist')) {
     modified = cleanThreadListJson(body);
-  } else if (url.includes('c/f/pb/page')) {
+  } else if (lowerUrl.includes('c/f/pb/page')) {
     modified = cleanPbPageJson(body);
-  } else if (url.includes('c/f/excellent/personalized')) {
+  } else if (lowerUrl.includes('c/f/excellent/personalized')) {
     modified = cleanPersonalizedJson(body);
-  } else if (url.includes('c/f/frs/generalTabList')) {
+  } else if (lowerUrl.includes('c/f/frs/generaltablist')) {
     modified = cleanGeneralTabListJson(body);
   }
 
@@ -235,8 +236,8 @@
 
   // ==================== 开屏 / 看图模式广告 / 看图直播 ====================
   function cleanSplashAd(data) {
-    if (data.error_code === 0) {
-      data.error_code = 2230209;
+    if (String(data.error_code) === '0') {
+      data.error_code = typeof data.error_code === 'string' ? '2230209' : 2230209;
       data.data = null;
       return true;
     }
@@ -244,7 +245,7 @@
   }
 
   function cleanCommonBatch(data) {
-    if (data.error_code === 0 && data.res && Array.isArray(data.res.ad) && data.res.ad.length) {
+    if (String(data.error_code) === '0' && data.res && Array.isArray(data.res.ad) && data.res.ad.length) {
       data.res.ad = [];
       return true;
     }
@@ -323,8 +324,8 @@
   }
 
   function cleanLiveFeed(data) {
-    if (data.data && data.data.banner && Array.isArray(data.data.banner.items)) {
-      delete data.data.banner.items;
+    if (data.data && data.data.banner && Array.isArray(data.data.banner.items) && data.data.banner.items.length) {
+      data.data.banner.items = [];
       return true;
     }
     return false;

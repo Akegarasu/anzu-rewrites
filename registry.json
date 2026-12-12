@@ -127,7 +127,7 @@
             "融合 RuCu6 的 ui/config 侧边栏、widgets_nbb/ncb、has_related_goods 及 v4 视频流广告过滤，并融合 meichiny 标题前精确时间模式",
             "吸收 ccyykk666 有界缓存与 1 小时 TTL 策略，防止持久化存储膨胀，并统一使用 anzu.xhs.* 键前缀",
             "修复 Loon 对象传参 $argument 解析，将首页时间模式、画质增强、表情包转图、屏蔽视频、屏蔽热点、去评论搜索高亮全部改为可控开关",
-            "修复子评论视频无水印提取，移除无用的 fmz200 字段改名与伪造 author 标签"
+            "修复子评论视频无水印提取、原图 PNG 字段级替换防跨对象吞图，以及 null 广告字段防误杀，移除无用的 fmz200 字段改名与伪造 author 标签"
           ]
         },
         {
@@ -246,8 +246,8 @@
           "upstream_sha256": "f35efe4a539e1c69709ceffdcd220afc7563faa943b369ebd52238cb387f29e2",
           "patches": [
             "合并 Kelee 17 项 HTTPDNS/QUIC/TARS 键剥离、ComponentCard/common_card 双版本首页兼容与回答内嵌 card/ring_info/float_search_word 清理",
-            "修复上游 7 处运行期 bug（空 body 缺 return、gray_modeenable 拼写错误、无效 delete obj、market_card 未定义变量 item、多视频 ID 覆盖、/api/cloud/config/all 路径兼容与非数组 data.ad_info）",
-            "新增 link.zhihu.com 外链安全解码直跳（decodeURIComponent、保留 HTTPS、拒绝非 http/https 协议与 CRLF 注入）",
+            "修复上游运行期 bug（空 body 缺 return、gray_modeenable 拼写错误、无效 delete obj、market_card 未定义变量 item、按近似数值精准还原大整数视频 ID 防错位、/api/cloud/config/all 路径兼容、非数组 data.ad_info、收窄 ad 类型词边界与 null 防误杀）",
+            "新增 link.zhihu.com 外链安全解码直跳（decodeURIComponent、保留 HTTPS、截断 fragment、防自跳与非 http/https 协议/CRLF 校验）",
             "全面接入 Loon [Argument] 对象传参开关（block_paid/clean_ring/clean_related/direct_link）"
           ]
         },
@@ -374,7 +374,7 @@
           "patches": [
             "移除全部 8 处 $notification.post 报错弹窗，改为静默日志",
             "合并 Kelee 2026 c/s/sync 48 项广告键清理、user/profile、sidebar/home、frsBottom、forumGuide 与 ZenmoFeiShi livefeed/ai_chatroom_guide 清理",
-            "保留 app2smile 防绕过核心（lcs_strategy.conn_conf 关闭长连接 Socket + 8 项广告 SDK 初始化禁用），并接入 clean_tabs/clean_profile/clean_search 开关"
+            "保留 app2smile 防绕过核心（lcs_strategy.conn_conf 关闭长连接 Socket + 8 项广告 SDK 初始化禁用），兼容字符串 error_code 与大小写路径，并接入 clean_tabs/clean_profile/clean_search 开关"
           ]
         },
         {
@@ -436,7 +436,7 @@
           "patches": [
             "剥离 8KB Env() 垫片（移除 boxjs httpapi 与 update-pasteboard 剪贴板代码），改用原生 $httpClient/$persistentStore/$notification",
             "修复上游全局请求体竞态、kw 未 encodeURIComponent、同步重复发包导致计数卡死超时与异常未调用 $done() 等 5 处 bug",
-            "改为并发 4 的有界工作池并支持瞬时失败单次重试，使用独立持久化键 anzu.tieba.cookie.v1",
+            "改为并发 3 的有界工作池并支持 400ms 退避重试，仅提取 BDUSS/STOKEN 存入 anzu.tieba.cookie.v1，请求抓取加 try/finally 防挂起",
             "接入 notify_mode 通知模式与 capture_cookie 按需抓取开关，消除每次打开 App 重复弹 Cookie 提示"
           ]
         },
@@ -542,8 +542,8 @@
           "patches": [
             "保留经审计的纯 CryptoJS AES-128-ECB（公开 EAPI 密钥 e82ckenh8dichen8，零 eval/零网络请求）",
             "彻底剔除 /batch 与 vip/info 中静默伪造本地 VIP 7（oe()）的侵入逻辑",
-            "修复上游 6 处 bug（homepage/block/page 漏前导斜杠、forEach 返回 undefined 覆盖数组、x-aeapi 头大小写敏感、gzip 魔数校验、default 重复 $done）",
-            "全面接入 Loon [Argument] 对象传参开关（4 底栏 + 9 首页模块 + 评论关注按钮 + 未互关标记）"
+            "修复上游与整合多处 bug（homepage/block/page 漏前导斜杠、forEach 返回 undefined 覆盖数组、/batch 中 /api/ad/get 嵌套误判、仅凭 gzip 魔数解压避免日志刷屏、avatarDetail 统一为 null、default 重复 $done）",
+            "首页模块改为按开启开关剔除的黑名单策略（默认全关真正保持原布局），全面接入 Loon [Argument] 对象传参开关（4 底栏 + 9 首页模块 + 评论关注按钮 + 未互关标记）"
           ]
         },
         {
@@ -646,7 +646,7 @@
           "upstream_sha256": "e599a063040ecb222ad5d4f8666157ef1ee31495aef6d87fb13453dce46f5c19",
           "patches": [
             "移除全部 8 处 $notification.post 报错弹窗并修复空 body 缺 return 导致的崩溃",
-            "合并 Kelee 2026 getconf 清理与 zirawell toolbar/AccountBalance.Hints 清理，并按原类型重置 TeenShowFreq",
+            "合并 Kelee 2026 getconf 清理与 zirawell toolbar/AccountBalance.Hints 清理，并按原类型重置 WolfEye 与 TeenShowFreq",
             "保留“我的”页面 Member/FunctionButtonList/BottomButtonList 常规按钮，仅清理 BenefitButtonList 与余额营销提示",
             "全面接入 Loon [Argument] 对象传参开关（block_launch_bookstore/hide_daily_recommend/clean_mine）"
           ]
@@ -664,7 +664,7 @@
       "patches": [
         "不拦截 qidian.qpic.cn/qidian_common 避免误伤静态图与书封",
         "将 Kelee 强拦的 checkin/simpleinfo 改为默认关闭的 hide_checkin 开关，默认保留书架每日签到入口",
-        "提供 5 项 [Argument] 可视化开关，精确 3 域 MITM（含 ywab.reader.qq.com 阅文 A/B 实验屏蔽），无通配符"
+        "提供 5 项 [Argument] 可视化开关，精确 3 域 MITM（含 ywab.reader.qq.com 阅文 A/B 实验屏蔽）并禁用对应域名 QUIC，无通配符"
       ],
       "audit": {
         "status": "passed_with_patches",

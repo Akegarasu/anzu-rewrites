@@ -33,19 +33,20 @@
 
   const config = parseConfig();
   const data = body.Data;
+  const lowerUrl = url.toLowerCase();
   let modified = false;
 
-  if (url.includes('/client/getconf')) {
+  if (lowerUrl.includes('/client/getconf')) {
     modified = cleanClientConf(data);
-  } else if (url.includes('/deeplink/geturl')) {
+  } else if (lowerUrl.includes('/deeplink/geturl')) {
     modified = cleanDeeplink(data);
-  } else if (url.includes('/dailyrecommend/getdailyrecommend')) {
+  } else if (lowerUrl.includes('/dailyrecommend/getdailyrecommend')) {
     modified = cleanDailyRecommend(data);
-  } else if (url.includes('/bookshelf/getHoverAdv')) {
+  } else if (lowerUrl.includes('/bookshelf/gethoveradv')) {
     modified = cleanHoverAdv(data);
-  } else if (url.includes('/assembly/toolbar')) {
+  } else if (lowerUrl.includes('/assembly/toolbar')) {
     modified = cleanToolbar(data);
-  } else if (url.includes('/user/getaccountpage')) {
+  } else if (lowerUrl.includes('/user/getaccountpage')) {
     modified = cleanAccountPage(data);
   }
 
@@ -79,8 +80,10 @@
   }
 
   function cleanClientConf(d) {
-    // 禁用 WolfEye 私有 TCP 通道，强制走 HTTPS 确保拦截生效
-    if (d.WolfEye !== undefined) d.WolfEye = 0;
+    // 禁用 WolfEye 私有 TCP 通道，强制走 HTTPS 确保拦截生效（保持原字段类型）
+    if (d.WolfEye !== undefined) {
+      d.WolfEye = typeof d.WolfEye === 'string' ? '0' : 0;
+    }
 
     // 关闭青少年模式弹窗（保持原字段类型）
     if (d.CloudSetting && typeof d.CloudSetting === 'object' && d.CloudSetting.TeenShowFreq !== undefined) {

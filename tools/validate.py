@@ -153,7 +153,278 @@ def looks_like_html_page(raw: bytes) -> bool:
     return any(text.startswith(prefix) for prefix in HTML_PREFIXES)
 
 
+def looks_like_valid_icon(raw: bytes, path_str: str) -> bool:
+    if len(raw) < 4:
+        return False
+    ext = Path(path_str).suffix.lower()
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ext in ("", ".png")
+    if raw.startswith(b"\xff\xd8\xff"):
+        return ext in ("", ".jpg", ".jpeg")
+    if raw.startswith((b"GIF87a", b"GIF89a")):
+        return ext in ("", ".gif")
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return ext in ("", ".webp")
+    if raw.startswith(b"\x00\x00\x01\x00"):
+        return ext in ("", ".ico")
+    if ext == ".svg":
+        head = raw[:512].decode("utf-8", errors="ignore").lstrip().lower()
+        return head.startswith("<svg") or (head.startswith("<?xml") and "<svg" in head)
+    return False
+
+
+_REGEX_PREV_KEYWORDS = {
+    "return",
+    "case",
+    "throw",
+    "in",
+    "of",
+    "typeof",
+    "void",
+    "delete",
+    "new",
+    "else",
+    "do",
+    "yield",
+    "await",
+}
+_REGEX_PREV_CHARS = set("(=,:!&|?{};~^+-*%<>[\n")
+
+
+def strip_js_comments(source: str) -> str:
+    """Lexical JS comment stripper that preserves strings, template literals, and regexes.
+
+    Prevents security-check bypasses where `/*` or `//` inside string/regex literals
+    would otherwise cause naive regex stripping to swallow subsequent executable code.
+    """
+    out: list[str] = []
+    n = len(source)
+    i = 0
+    last_non_ws = ""
+    last_ident = ""
+    # Stack of brace depths for `${...}` interpolations inside template literals.
+    template_brace_stack: list[int] = []
+    brace_depth = 0
+
+    while i < n:
+        ch = source[i]
+
+        # Closing `}` of a template interpolation `${...}` resumes the template literal
+        if ch == "}" and template_brace_stack and brace_depth == template_brace_stack[-1]:
+            template_brace_stack.pop()
+            out.append("}")
+            i += 1
+            # Continue scanning template literal body until closing `` ` `` or next `${`
+            while i < n:
+                tch = source[i]
+                if tch == "\\":
+                    out.append(source[i : i + 2])
+                    i += 2
+                    continue
+                if tch == "`":
+                    out.append("`")
+                    i += 1
+                    last_non_ws = "`"
+                    last_ident = ""
+                    break
+                if tch == "$" and i + 1 < n and source[i + 1] == "{":
+                    out.append("${")
+                    i += 2
+                    brace_depth += 1
+                    template_brace_stack.append(brace_depth)
+                    last_non_ws = "{"
+                    last_ident = ""
+                    break
+                out.append(tch)
+                i += 1
+            continue
+
+        # Single / double quoted string literals
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            i += 1
+            while i < n:
+                sch = source[i]
+                if sch == "\\":
+                    out.append(source[i : i + 2])
+                    i += 2
+                    continue
+                out.append(sch)
+                i += 1
+                if sch == quote or sch == "\n":
+                    break
+            last_non_ws = quote
+            last_ident = ""
+            continue
+
+        # Template literal start
+        if ch == "`":
+            out.append("`")
+            i += 1
+            while i < n:
+                tch = source[i]
+                if tch == "\\":
+                    out.append(source[i : i + 2])
+                    i += 2
+                    continue
+                if tch == "`":
+                    out.append("`")
+                    i += 1
+                    last_non_ws = "`"
+                    last_ident = ""
+                    break
+                if tch == "$" and i + 1 < n and source[i + 1] == "{":
+                    out.append("${")
+                    i += 2
+                    brace_depth += 1
+                    template_brace_stack.append(brace_depth)
+                    last_non_ws = "{"
+                    last_ident = ""
+                    break
+                out.append(tch)
+                i += 1
+            continue
+
+        # Comments or regex literal starting with `/`
+        if ch == "/":
+            nxt = source[i + 1] if i + 1 < n else ""
+            if nxt == "/":
+                out.append(" ")
+                i += 2
+                while i < n and source[i] != "\n":
+                    i += 1
+                continue
+            if nxt == "*":
+                out.append(" ")
+                i += 2
+                while i < n:
+                    if source[i] == "*" and i + 1 < n and source[i + 1] == "/":
+                        i += 2
+                        break
+                    if source[i] == "\n":
+                        out.append("\n")
+                    i += 1
+                continue
+            # Heuristic for regex literal vs division operator
+            if not last_non_ws or last_non_ws in _REGEX_PREV_CHARS or last_ident in _REGEX_PREV_KEYWORDS:
+                out.append("/")
+                i += 1
+                in_char_class = False
+                while i < n:
+                    rch = source[i]
+                    if rch == "\\":
+                        out.append(source[i : i + 2])
+                        i += 2
+                        continue
+                    out.append(rch)
+                    i += 1
+                    if rch == "\n":
+                        break
+                    if in_char_class:
+                        if rch == "]":
+                            in_char_class = False
+                    elif rch == "[":
+                        in_char_class = True
+                    elif rch == "/":
+                        while i < n and source[i].isalpha():
+                            out.append(source[i])
+                            i += 1
+                        break
+                last_non_ws = "/"
+                last_ident = ""
+                continue
+
+        if ch == "{":
+            brace_depth += 1
+        elif ch == "}":
+            brace_depth = max(0, brace_depth - 1)
+
+        if ch.isalpha() or ch in ("_", "$"):
+            j = i + 1
+            while j < n and (source[j].isalnum() or source[j] in ("_", "$")):
+                j += 1
+            ident = source[i:j]
+            out.append(ident)
+            last_ident = ident
+            last_non_ws = ident[-1]
+            i = j
+            continue
+
+        out.append(ch)
+        if not ch.isspace():
+            last_non_ws = ch
+            last_ident = ""
+        elif ch == "\n" and last_non_ws not in (")", "]", "}", "'", '"', "`"):
+            last_non_ws = "\n"
+        i += 1
+
+    return "".join(out)
+
+
+def strip_newer_loon_inline_comment(line: str) -> str:
+    """Strip inline comments in newer Loon conditional syntax (matching ModuleLoonRewriteSyntax)."""
+    n = len(line)
+    i = 0
+    while i < n:
+        ch = line[i]
+        if ch in (" ", "\t"):
+            i += 1
+            continue
+        if i > 0 and line[i - 1] in (" ", "\t"):
+            if ch in ("#", ";") or (ch == "/" and i + 1 < n and line[i + 1] == "/"):
+                return line[:i].strip()
+        j = i + 1
+        if ch == '"':
+            while j < n and line[j] != '"':
+                j += 2 if line[j] == "\\" else 1
+        elif ch == "`":
+            while j < n and (line[j] != "`" or (j + 1 < n and line[j + 1] == "`")):
+                j += 2 if line[j] == "`" else 1
+        elif ch == "/":
+            in_class = False
+            while j < n:
+                if line[j] == "\\":
+                    j += 2
+                    continue
+                if in_class:
+                    if line[j] == "]":
+                        in_class = False
+                elif line[j] == "[":
+                    in_class = True
+                elif line[j] == "/":
+                    break
+                j += 1
+        elif ch == "$" and j < n and line[j] == "{":
+            quote: str | None = None
+            k = j + 1
+            found = -1
+            while k < n:
+                x = line[k]
+                if quote:
+                    if x == quote:
+                        quote = None
+                elif x in ("'", '"'):
+                    quote = x
+                elif x == "}":
+                    found = k
+                    break
+                k += 1
+            if found == -1:
+                return line.strip()
+            j = found
+        else:
+            i += 1
+            continue
+        if j >= n:
+            return line.strip()
+        i = j + 1
+    return line.strip()
+
+
 def strip_inline_comment(line: str) -> str:
+    if is_newer_loon_syntax(line):
+        return strip_newer_loon_inline_comment(line)
     in_quote: str | None = None
     in_class = False
     i = 0
@@ -189,6 +460,7 @@ def check_self_hosted_url(
     registered_asset_paths: set[str],
     rep: Reporter,
     expected_prefix: str = "assets/",
+    referenced_assets: set[str] | None = None,
 ) -> None:
     cleaned = url.strip().strip('"').strip("'")
     if not cleaned:
@@ -212,6 +484,8 @@ def check_self_hosted_url(
         rep.error(scope, f"{field}: self-hosted target file does not exist ({rel})")
     elif rel not in registered_asset_paths:
         rep.error(scope, f"{field}: file exists ({rel}) but is not registered in this module's assets[] in registry.json")
+    elif referenced_assets is not None:
+        referenced_assets.add(rel)
 
 
 def extract_kv_param(text: str, key: str) -> list[str]:
@@ -233,11 +507,13 @@ def validate_module_file(
     rep: Reporter,
 ) -> None:
     family = mod["family"]
+    mod_id = mod["id"]
     rel_path = mod["path"]
     full_path = ROOT / rel_path
     audit = mod.get("audit") or {}
     allow_warnings = set(audit.get("allow_warnings") or [])
     registered_assets = {a["path"] for a in (mod.get("assets") or []) if isinstance(a, dict) and "path" in a}
+    referenced_assets: set[str] = set()
 
     if not full_path.is_file():
         rep.error(rel_path, "registered module file does not exist on disk")
@@ -245,8 +521,9 @@ def validate_module_file(
 
     expected_dir = f"modules/{family}/"
     expected_ext = ".plugin" if family == "loon" else ".sgmodule"
-    if not rel_path.startswith(expected_dir) or not rel_path.endswith(expected_ext):
-        rep.error(rel_path, f"path must match {expected_dir}<id>{expected_ext}")
+    expected_path = f"{expected_dir}{mod_id}{expected_ext}"
+    if rel_path != expected_path:
+        rep.error(rel_path, f"path must match {expected_path}")
 
     text = check_text_encoding(full_path, rel_path, rep)
     if text is None:
@@ -277,7 +554,9 @@ def validate_module_file(
             elif key == "type" and val.lower() == "parser":
                 rep.error(scope, "#!type=parser is not supported by Clash")
             elif key == "icon" and val:
-                check_self_hosted_url(val, raw_base, scope, "#!icon", registered_assets, rep, "assets/icons/")
+                check_self_hosted_url(
+                    val, raw_base, scope, "#!icon", registered_assets, rep, "assets/icons/", referenced_assets
+                )
             continue
 
         if is_comment_or_empty(stripped):
@@ -369,39 +648,64 @@ def validate_module_file(
                 target = fields[1].strip('"').strip("'")
                 if target.upper() not in ("LAN", "SYSTEM"):
                     if target.startswith(("http://", "https://")):
-                        check_self_hosted_url(target, raw_base, scope, rule_type, registered_assets, rep, "assets/rules/")
+                        check_self_hosted_url(
+                            target, raw_base, scope, rule_type, registered_assets, rep, "assets/rules/", referenced_assets
+                        )
                     elif "/" in target or "\\" in target or target.lower().endswith((".list", ".txt", ".conf", ".yaml")):
                         rep.error(scope, f"{rule_type} relative/local path not supported by Clash: {target}")
             elif family == "loon" and fields and fields[0].lower().startswith(("http://", "https://")):
-                check_self_hosted_url(fields[0], raw_base, scope, "Loon URL rule-set", registered_assets, rep, "assets/rules/")
+                check_self_hosted_url(
+                    fields[0], raw_base, scope, "Loon URL rule-set", registered_assets, rep, "assets/rules/", referenced_assets
+                )
 
         elif section in ("rewrite", "urlrewrite", "bodyrewrite", "maplocal"):
             for url in extract_kv_param(line, "jq-path"):
-                check_self_hosted_url(url, raw_base, scope, "jq-path", registered_assets, rep, "assets/jq/")
+                check_self_hosted_url(
+                    url, raw_base, scope, "jq-path", registered_assets, rep, "assets/jq/", referenced_assets
+                )
             for url in extract_kv_param(line, "data-path"):
-                check_self_hosted_url(url, raw_base, scope, "data-path", registered_assets, rep, "assets/mock/")
+                check_self_hosted_url(
+                    url, raw_base, scope, "data-path", registered_assets, rep, "assets/mock/", referenced_assets
+                )
             if section == "maplocal":
                 dtypes = [d.lower() for d in extract_kv_param(line, "data-type")]
                 if not dtypes or "file" in dtypes:
                     for url in extract_kv_param(line, "data"):
-                        check_self_hosted_url(url, raw_base, scope, "Map Local file data", registered_assets, rep, "assets/mock/")
+                        check_self_hosted_url(
+                            url, raw_base, scope, "Map Local file data", registered_assets, rep, "assets/mock/", referenced_assets
+                        )
             for m in re.finditer(r"""\b(?:request|response)\.json\.jq_file\s*\(\s*["'`]([^"'`]+)["'`]\s*\)""", line):
-                check_self_hosted_url(m.group(1), raw_base, scope, "jq_file", registered_assets, rep, "assets/jq/")
+                check_self_hosted_url(
+                    m.group(1), raw_base, scope, "jq_file", registered_assets, rep, "assets/jq/", referenced_assets
+                )
             for m in re.finditer(
                 r"""\b(?:request|response)\.body\.mock_file\s*\(\s*["'`][^"'`]+["'`]\s*,\s*["'`]([^"'`]+)["'`]""",
                 line,
             ):
-                check_self_hosted_url(m.group(1), raw_base, scope, "mock_file", registered_assets, rep, "assets/mock/")
+                check_self_hosted_url(
+                    m.group(1), raw_base, scope, "mock_file", registered_assets, rep, "assets/mock/", referenced_assets
+                )
 
         elif section == "script":
-            if is_newer_loon_syntax(stripped):
-                m_script = re.search(r"""\bthen\s+script\s*\(\s*["'`]([^"'`]+)["'`]""", stripped, re.IGNORECASE)
+            if is_newer_loon_syntax(line):
+                m_script = re.search(r"""\bthen\s+script\s*\(\s*["'`]([^"'`]+)["'`]""", line, re.IGNORECASE)
                 if m_script:
                     check_self_hosted_url(
-                        m_script.group(1), raw_base, scope, "Loon script()", registered_assets, rep, "assets/scripts/"
+                        m_script.group(1),
+                        raw_base,
+                        scope,
+                        "Loon script()",
+                        registered_assets,
+                        rep,
+                        "assets/scripts/",
+                        referenced_assets,
                     )
-                for url in extract_kv_param(stripped, "img_url"):
-                    check_self_hosted_url(url, raw_base, scope, "img_url", registered_assets, rep, "assets/icons/")
+                elif re.search(r"\bthen\s+script\s*\(", line, re.IGNORECASE):
+                    rep.error(scope, "Loon script() call missing a quoted URL")
+                for url in extract_kv_param(line, "img_url") + extract_kv_param(line, "img-url"):
+                    check_self_hosted_url(
+                        url, raw_base, scope, "img_url", registered_assets, rep, "assets/icons/", referenced_assets
+                    )
             else:
                 if family == "surge" and is_classic_loon_script(line):
                     rep.error(scope, "Surge module contains classic Loon script line (triggers Loon mode in Clash)")
@@ -424,9 +728,13 @@ def validate_module_file(
                 if extract_kv_param(line, "jq-path"):
                     rep.error(scope, "jq-path in [Script] is not supported by Clash (use [Body Rewrite] or [Rewrite])")
                 for url in extract_kv_param(line, "script-path"):
-                    check_self_hosted_url(url, raw_base, scope, "script-path", registered_assets, rep, "assets/scripts/")
+                    check_self_hosted_url(
+                        url, raw_base, scope, "script-path", registered_assets, rep, "assets/scripts/", referenced_assets
+                    )
                 for url in extract_kv_param(line, "img-url"):
-                    check_self_hosted_url(url, raw_base, scope, "img-url", registered_assets, rep, "assets/icons/")
+                    check_self_hosted_url(
+                        url, raw_base, scope, "img-url", registered_assets, rep, "assets/icons/", referenced_assets
+                    )
 
         elif section == "host":
             if "=" in line:
@@ -440,21 +748,43 @@ def validate_module_file(
                 for pfx in ("domain-set:", "rule-set:"):
                     if kl.startswith(pfx):
                         url = k.strip()[len(pfx) :].strip()
-                        check_self_hosted_url(url, raw_base, scope, f"[Host] {pfx}", registered_assets, rep, "assets/rules/")
+                        check_self_hosted_url(
+                            url, raw_base, scope, f"[Host] {pfx}", registered_assets, rep, "assets/rules/", referenced_assets
+                        )
 
     if not has_name_header:
         rep.error(rel_path, "missing required #!name= header")
     if not saw_any_section:
         rep.error(rel_path, "module has no [Section] (Clash will refuse to import it)")
 
-    # Cross-check MITM hosts with audit.mitm_hosts
+    # Cross-check MITM hosts bidirectionally with audit.mitm_hosts & detect include/exclude conflicts
     declared_mitm = {h.strip().lower() for h in (audit.get("mitm_hosts") or [])}
     actual_mitm = {h.strip().lower() for h in mitm_hosts_found if not h.strip().startswith("-")}
+    excluded_mitm = {h.strip()[1:].lower() for h in mitm_hosts_found if h.strip().startswith("-")}
     undeclared_mitm = sorted(actual_mitm - declared_mitm)
     if undeclared_mitm:
         rep.error(
             rel_path,
             f"MITM hostnames missing from registry.json audit.mitm_hosts: {', '.join(undeclared_mitm)}",
+        )
+    stale_mitm = sorted(declared_mitm - actual_mitm)
+    if stale_mitm:
+        rep.error(
+            rel_path,
+            f"stale MITM hostnames in registry.json audit.mitm_hosts not present in [MITM]: {', '.join(stale_mitm)}",
+        )
+    conflicting_mitm = sorted(actual_mitm & excluded_mitm)
+    if conflicting_mitm:
+        rep.error(
+            rel_path,
+            f"conflicting MITM include and exclude entries for: {', '.join(conflicting_mitm)}",
+        )
+
+    unreferenced_assets = sorted(registered_assets - referenced_assets)
+    if unreferenced_assets:
+        rep.error(
+            rel_path,
+            f"registered asset(s) in registry.json are not referenced by module: {', '.join(unreferenced_assets)}",
         )
 
 
@@ -473,12 +803,7 @@ def validate_js_security(
     allow_warnings = set(audit.get("allow_warnings") or [])
     allow_net_hosts = {h.lower() for h in (audit.get("allow_network_hosts") or [])}
 
-    code_no_block = re.sub(r"/\*[\s\S]*?\*/", " ", text)
-    code_lines = []
-    for line in code_no_block.split("\n"):
-        cleaned = re.sub(r"(^|[\s;,({\[])//.*$", r"\1", line)
-        code_lines.append(cleaned)
-    code = "\n".join(code_lines)
+    code = strip_js_comments(text)
 
     # 1. Hard-blocked dangerous primitives
     if re.search(r"\$persistentStore\s*\.\s*remove\s*\(", code):
@@ -515,23 +840,22 @@ def validate_js_security(
                 asset_rel,
                 "script uses $httpClient, but audit.allow_network_hosts is empty in registry.json",
             )
-        else:
-            for m in re.finditer(r"""https?://[^\s"'`<>\\)]+""", code):
-                url = m.group(0)
-                host = (urlparse(url).hostname or "").lower()
-                if not host:
-                    continue
-                if url.startswith(raw_base.rstrip("/") + "/"):
-                    continue
-                if allow_net_hosts and not any(
-                    host == allowed or host.endswith("." + allowed) for allowed in allow_net_hosts
-                ):
-                    rep.warn(
-                        asset_rel,
-                        "unlisted-url-in-js",
-                        f"URL host '{host}' in script is not in audit.allow_network_hosts ({url})",
-                        allow_warnings,
-                    )
+        for m in re.finditer(r"""https?://[^\s"'`<>\\)]+""", code):
+            url = m.group(0)
+            host = (urlparse(url).hostname or "").lower()
+            if not host:
+                continue
+            if url.startswith(raw_base.rstrip("/") + "/"):
+                continue
+            if not allow_net_hosts or not any(
+                host == allowed or host.endswith("." + allowed) for allowed in allow_net_hosts
+            ):
+                rep.warn(
+                    asset_rel,
+                    "unlisted-url-in-js",
+                    f"URL host '{host}' in script is not in audit.allow_network_hosts ({url})",
+                    allow_warnings,
+                )
 
     # 4. Proxy / policy mutation APIs
     if re.search(r"\$(?:config\.(?:setSelectPolicy|setRunningModel)|surge\.setSelectGroupPolicy)\s*\(", code):
@@ -583,6 +907,9 @@ def validate_registry(rep: Reporter) -> None:
     if not isinstance(data, dict):
         rep.error("registry.json", "root must be a JSON object")
         return
+
+    if data.get("$schema_version") != 2:
+        rep.error("registry.json", f"$schema_version must be 2 (got {data.get('$schema_version')!r})")
 
     repo = data.get("repo") or {}
     raw_base = repo.get("raw_base", "")
@@ -724,14 +1051,19 @@ def validate_registry(rep: Reporter) -> None:
                 rep.error(a_scope, f"asset file is empty: {a_path}")
             elif kind != "mock" and looks_like_html_page(raw_bytes):
                 rep.error(a_scope, f"asset file looks like an HTML web page (possible 404/hotlink block): {a_path}")
+            elif kind == "icon" and not looks_like_valid_icon(raw_bytes, a_path):
+                rep.error(a_scope, f"icon asset failed magic-bytes / image header verification: {a_path}")
 
             u_url = asset.get("upstream_url")
             u_sha = asset.get("upstream_sha256")
+            u_date = asset.get("fetched_at")
             if u_url is not None:
                 if not isinstance(u_url, str) or not u_url.startswith(("http://", "https://")):
                     rep.error(a_scope, "asset upstream_url must be http(s) URL or null")
                 if not isinstance(u_sha, str) or not SHA256_RE.match(u_sha):
                     rep.error(a_scope, "asset with upstream_url must have valid 64-char upstream_sha256")
+                if not isinstance(u_date, str) or not DATE_RE.match(u_date):
+                    rep.error(a_scope, "asset with upstream_url must have fetched_at in YYYY-MM-DD format")
             if kind in TEXT_ASSET_KINDS:
                 if kind == "script":
                     validate_js_security(a_path, mod, raw_base, rep)
@@ -754,6 +1086,21 @@ def validate_registry(rep: Reporter) -> None:
                 rep.error(rel, f"unexpected file extension in {dir_rel}/ (expected {ext})")
             if rel not in registered_module_paths:
                 rep.error(rel, "module file on disk is not registered in registry.json")
+
+    # Check README.md module table synchronization
+    readme_path = ROOT / "README.md"
+    if readme_path.is_file():
+        readme_text = check_text_encoding(readme_path, "README.md", rep)
+        if readme_text is not None:
+            for mod in modules:
+                if not isinstance(mod, dict):
+                    continue
+                mid = mod.get("id")
+                mpath = mod.get("path")
+                if isinstance(mid, str) and isinstance(mpath, str) and mid and mpath:
+                    raw_mod_url = f"{raw_base.rstrip('/')}/{mpath}"
+                    if f"| `{mid}` |" not in readme_text or raw_mod_url not in readme_text:
+                        rep.error("README.md", f"module '{mid}' ({raw_mod_url}) missing or out of sync in README table")
 
     # Check for orphan asset files on disk
     assets_root = ROOT / "assets"
