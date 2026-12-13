@@ -1,0 +1,60 @@
+#!name=微博轻享版去广告
+#!desc=移除微博轻享版（国际版）开屏广告、关注/推荐/话题时间线广告、评论区广告与搜索高亮词、正文顶部大家都在搜，并支持开关控制精简发现页与热推视频、精简个人中心推广入口以及隐藏会员等级图标；仅解密 4 个精确域名。注：与官方「微博纯净去广告」共用 api.weibo.cn，请按实际使用的客户端启用对应模块。
+#!author=Akegarasu (composed from ccyykk666, Kelee, sooyaaabo)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/weibo-lite.png
+#!date=2026-12-14
+#!tag=去广告
+
+# =========================================================
+# @id: weibo-lite
+# @origin: composed
+# @upstream[ccyykk666]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ccyykk666/weibo_ad.lpx | author=ccyykk666 | role=微博轻享版核心开屏拦截、发现页 JQ 清理与脚本路由基座
+# @upstream[ccyykk666-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/weibo_ad/ccyykk666_weibo_ad_filter.js | author=ccyykk666 | role=时间线、评论区高亮与广告、详情页热搜、话题卡片、个人中心及会员标识过滤脚本
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Weibo_intl_remove_ads.lpx | author=Kelee | role=发现页趋势热门视频流（cardlist?v_f=2）拦截与轻享版图标来源
+# @upstream[sooyaaabo]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/WeiBo_Intl.lpx | author=sooyaaabo,Keywos,kokoryh,Kelee | role=热推用户（hot_search_users）与私信绿洲诱导（treehole）拦截规则补充
+# @fetched-at: 2026-12-14
+# @audited-at: 2026-12-14
+# @local-patches: 整合ccyykk666核心过滤脚本、Kelee发现页视频拦截与sooyaaabo热推/树洞拦截并去重同URL冲突规则；补充api.weibo.cn与weibointl.api.weibo.cn QUIC及dns.weibo.cn HTTPDNS阻断；加固JQ类型守卫与脚本严格模式IIFE并接入clean_discover/clean_user_center/clean_vip_marks三项[Argument]开关；收敛MITM至4个精确域名
+# =========================================================
+
+[Argument]
+# --- local ---
+clean_discover = switch, true, tag=精简发现页与搜索填充, desc=移除发现页横幅、热门视频流、话题/热推卡片、最常访问、主页访客、热推用户与搜索框填充词
+clean_user_center = switch, true, tag=精简个人中心入口, desc=隐藏个人中心中的尊享会员、主题壁纸、主页访客与话题推广入口
+clean_vip_marks = switch, true, tag=隐藏会员等级与皇冠标识, desc=移除时间线、评论区与个人页中的 VIP 图标及会员等级显示
+
+[Rule]
+# --- local ---
+# 禁用 QUIC 与官方 HTTPDNS，防止轻享版流量绕过 MITM
+AND, ((DOMAIN, api.weibo.cn), (PROTOCOL, QUIC)), REJECT
+AND, ((DOMAIN, weibointl.api.weibo.cn), (PROTOCOL, QUIC)), REJECT
+DOMAIN, dns.weibo.cn, REJECT
+
+[Rewrite]
+# --- from: ccyykk666 ---
+# 开屏广告预加载、实时广告与客户端广告接口
+request if ${url} ~= /^https:\/\/bootpreload\.uve\.weibo\.com\/v[12]\/ad\/preload(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/bootrealtime\.uve\.weibo\.com\/v[23]\/ad\/realtime(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.weibo\.cn\/2\/ad\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?(?:[^#]*&)?a=get_coopen_ads(?:&|$)/i then reject_dict(200)
+
+# 搜索填充词与发现页卡片净化（受 clean_discover 开关控制）
+request if ${clean_discover} == true && ${url} ~= /^https:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?(?:[^#]*&)?a=get_searching_info(?:&|$)/i then reject_dict(200)
+response if ${clean_discover} == true && ${url} ~= /^https:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?(?:[^#]*&)?a=discover_all(?:&|$)/i && ${response.status} == 200 then response.json.jq("if type == \"object\" and (.data | type) == \"array\" then .data |= map(select(type != \"object\" or .type != \"native_topic\")) else . end")
+response if ${clean_discover} == true && ${url} ~= /^https:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?(?:[^#]*&)?a=trends(?:&|$)/i && ${response.status} == 200 then response.json.jq("if type == \"object\" and (.data | type) == \"object\" then (if (.data.order | type) == \"array\" then .data.order |= map(select(. != \"discover\" and . != \"banner\" and . != \"topics\" and . != \"native_content\" and . != \"user_footprint\" and . != \"profile_accessrecord\")) else . end) | del(.data.discover, .data.banner, .data.topics, .data.native_content, .data.user_footprint, .data.profile_accessrecord) else . end")
+
+# --- from: kelee ---
+# 发现页趋势热门视频流
+request if ${clean_discover} == true && ${url} ~= /^https:\/\/api\.weibo\.cn\/2\/cardlist\?(?:[^#]*&)?v_f=2(?:&|$)/i then reject_dict(200)
+
+# --- from: sooyaaabo ---
+# 热推荐用户与私信绿洲诱导入口
+request if ${clean_discover} == true && ${url} ~= /^https:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?(?:[^#]*&)?a=(?:hot_search_users|treehole)(?:&|$)/i then reject_dict(200)
+
+[Script]
+# --- from: ccyykk666-script ---
+response if ${url} ~= /^https:\/\/(?:api\.weibo\.cn\/2\/(?:comments\/build_comments|statuses\/(?:friends\/timeline|unread_hot_timeline|container_timeline_hot|container_timeline_topic|container_detail)|cardlist)(?:\?|$)|weibointl\.api\.weibo\.cn\/portal\.php\?(?:[^#]*&)?a=user_center(?:&|$))/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/weibo-lite/main.js", {${clean_user_center}, ${clean_vip_marks}}) with tag="微博轻享版响应净化", timeout=20, requires_body=true
+
+[MITM]
+hostname = api.weibo.cn, bootpreload.uve.weibo.com, bootrealtime.uve.weibo.com, weibointl.api.weibo.cn

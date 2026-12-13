@@ -1,0 +1,76 @@
+#!name=YouTube 综合去广告与增强
+#!desc=移除 YouTube 及 YouTube Music 视频/瀑布流/搜索/Shorts/UMP 流媒体广告，内置画中画、后台播放与 4x 倍速；默认隐藏上传(+)/AI 助手/游戏中心/商品橱窗并启用精彩跳转，按需可开启自动最高画质、隐藏 Shorts 按钮、隐藏竖屏直播、通勤模式及零外联原生字幕机翻（含 QUIC 与 Alt-Svc 防穿透；注：Clash JS 运行时未提供 CompressionStream，gzip 压缩的 UMP 响应会自动安全回退至 /youtubei/v1/player 由响应脚本净化）。
+#!author=Akegarasu (composed from gholts, TomCatXue, RuCu6, devchristian1337, Maasea)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/youtube.png
+#!date=2026-12-13
+#!tag=去广告
+
+# =========================================================
+# @id: youtube
+# @origin: composed
+# @upstream[tomcatxue]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/TomCatXue/YouTube_Ad.plugin | author=Maasea,gholts,RuCu6,devchristian1337 | role=四脚本 UMP/Protobuf 增强编排、QUIC 防穿透与零外联字幕机翻配置
+# @upstream[tomcatxue-key]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_key.js | author=gholts,TomCatXue | role=Onesie 播放加密密钥提取脚本
+# @upstream[tomcatxue-request]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_request.js | author=gholts,TomCatXue | role=广告切片、initplayback、videoplayback 画质协商与 log_event 请求处理
+# @upstream[tomcatxue-response]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_response.js | author=gholts,TomCatXue | role=Protobuf 页面/播放/Shorts 去广告、画中画后台 4x 倍速、精彩跳转、通勤模式与零外联字幕机翻
+# @upstream[tomcatxue-ump]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_ump.js | author=gholts,TomCatXue | role=UMP Onesie 加密流媒体响应解密、清洗与容错回退
+# @upstream[gholts]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/gholts/youtube-enhance.lpx | author=gholts | role=原版 UMP/Protobuf 增强与 initplayback autoHd 传参参考
+# @upstream[devchristian1337]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/devchristian1337/YouTube.lpx | author=devchristian1337 | role=QUIC 防穿透、Alt-Svc 清理与 youtubei-att App Attest 域名覆盖参考
+# @fetched-at: 2026-12-13
+# @audited-at: 2026-12-13
+# @local-patches: 修复 4 份脚本中无参 $done() 为 $done({}) 防止 Clash Loon 请求脚本断连；补齐 Uint8Array Base64 兼容 Polyfill；修复 translateCaptions 未调 setField、ASR 覆盖人工字幕、hasDefaultTrack 与重复 tlang 防护并同步至 ump.js；对齐 autoHd/onTheGo 缺省默认值为 false；移除 ad_break/log_event 无用的 requires_body；扩展 googlevideo.com 路由覆盖多级子域与 :443；保持 Clash 下 gzip UMP 自动回退至 /youtubei/v1/player 并清晰日志说明；去重 QUIC 规则与冗余 MITM 域名，收敛至精确 5 域
+# =========================================================
+
+[Argument]
+# --- local ---
+blockUpload = switch, true, tag=隐藏上传按钮, desc=隐藏 YouTube 底部导航栏正中央的上传（+）按钮
+blockAi = switch, true, tag=隐藏智能助手, desc=隐藏 YouTube 界面中的 AI 助手按钮与 AI 摘要卡片
+blockGames = switch, true, tag=隐藏游戏中心, desc=隐藏 YouTube 首页中的 Playables 游戏中心
+blockStore = switch, true, tag=隐藏商品推荐, desc=隐藏视频下方与频道主页中的商品橱窗及推广卡片
+jumpAhead = switch, true, tag=启用精彩跳转, desc=解锁 YouTube Premium Jump Ahead 一键跳过枯燥片段按钮
+autoHd = switch, false, tag=自动最高画质, desc=自动偏好最高可选分辨率（开启会增加流量消耗）
+blockShorts = switch, false, tag=隐藏短片按钮, desc=隐藏 YouTube 底部导航栏的 Shorts 短片按钮
+blockVerticalLive = switch, false, tag=隐藏竖屏直播, desc=隐藏 YouTube 首页信息流中的竖屏直播卡片
+onTheGo = switch, false, tag=启用通勤模式, desc=解锁 YouTube Premium On-the-go 大按钮播放控制面板
+translation_enabled = switch, false, tag=启用字幕机翻, desc=零外联原生将外语视频字幕自动机翻为目标语言（需原视频带字幕轨）
+translation_target = select, "zh-CN", "en-US", tag=字幕目标语言, desc=自动机翻目标语言（简体中文 zh-CN 或美式英文 en-US）
+
+[Rule]
+# --- from: devchristian1337 ---
+# 封锁 YouTube QUIC（UDP 443），强制回退至 TCP/HTTPS 确保 MITM 稳定捕获
+AND, ((DOMAIN, youtubei.googleapis.com), (PROTOCOL, QUIC)), REJECT
+AND, ((DOMAIN, youtubei-att.googleapis.com), (PROTOCOL, QUIC)), REJECT
+AND, ((DOMAIN-SUFFIX, googlevideo.com), (PROTOCOL, QUIC)), REJECT
+
+[Rewrite]
+# --- from: devchristian1337 ---
+# 清除 googlevideo HTTP/3 协商头，避免 QUIC 被拒后反复重试导致起播延迟
+response if ${url} ~= /^https:\/\/(?:[\w-]+\.)*googlevideo\.com(?::443)?\//i then response.header.set("Alt-Svc", "clear")
+
+# --- from: tomcatxue ---
+# 拦截官方广告统计与展示接口
+request if ${url} ~= /^https:\/\/s\.youtube\.com\/api\/stats\/ads/i then reject(404)
+request if ${url} ~= /^https:\/\/www\.youtube\.com\/(?:pagead|pcs)\//i then reject(404)
+
+[Script]
+# --- from: tomcatxue-request ---
+# 请求端点清洗：广告切片、初始化播放、画质协商与日志头处理（补齐 initplayback autoHd 传参，覆盖多级 googlevideo 子域与 youtubei-att）
+request if ${url} ~= /^https:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/player\/ad_break(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/youtube/request.js") with tag="YouTube广告切片拦截", timeout=15
+request if ${url} ~= /^https?:\/\/(?:[\w-]+\.)*googlevideo\.com(?::443)?\/initplayback(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/youtube/request.js", {${autoHd}}) with tag="YouTube初始化播放请求", requires_body=true, binary_body_mode=true, timeout=15
+request if ${url} ~= /^https?:\/\/(?:[\w-]+\.)*googlevideo\.com(?::443)?\/videoplayback(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/youtube/request.js", {${autoHd}}) with enable=${autoHd}, tag="YouTube画质协商", requires_body=true, binary_body_mode=true, timeout=15
+request if ${url} ~= /^https:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/log_event(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/youtube/request.js") with tag="YouTube日志请求处理", timeout=15
+
+# --- from: tomcatxue-response ---
+# 响应端点清洗：页面/播放/搜索/Shorts 去广告、画中画/后台/4x 倍速及各项增强开关
+response if ${url} ~= /^https:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/(?:navigation\/resolve_url|browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch)(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/youtube/response.js", {${autoHd}, ${blockAi}, ${blockGames}, ${blockShorts}, ${blockStore}, ${blockUpload}, ${blockVerticalLive}, ${jumpAhead}, ${onTheGo}, ${translation_enabled}, ${translation_target}}) with tag="YouTube页面与播放净化", requires_body=true, binary_body_mode=true, timeout=20
+
+# --- from: tomcatxue-key ---
+# Onesie 密钥提取
+response if ${url} ~= /^https:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/(?:config|log_event)(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/youtube/key.js") with tag="YouTube密钥提取", requires_body=true, binary_body_mode=true, timeout=15
+
+# --- from: tomcatxue-ump ---
+# UMP 分块流媒体清洗与容错回退（Clash 无 CompressionStream 时对 gzip 载荷自动回退至 /youtubei/v1/player）
+response if ${url} ~= /^https?:\/\/(?:[\w-]+\.)*googlevideo\.com(?::443)?\/initplayback(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/youtube/ump.js", {${autoHd}, ${blockAi}, ${blockGames}, ${blockStore}, ${blockVerticalLive}, ${jumpAhead}, ${onTheGo}, ${translation_enabled}, ${translation_target}}) with tag="YouTube流媒体清洗", requires_body=true, binary_body_mode=true, timeout=20
+
+[MITM]
+hostname = *.googlevideo.com, youtubei.googleapis.com, youtubei-att.googleapis.com, www.youtube.com, s.youtube.com

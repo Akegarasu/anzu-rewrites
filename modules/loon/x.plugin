@@ -1,0 +1,53 @@
+#!name=X (Twitter) 网页版净化
+#!desc=拦截 X (Twitter) 广告与遥测埋点域名，移除网页版（Safari / 主屏幕 PWA）首页时间线、推文详情页、用户主页与搜索结果中的推广帖及广告轮播，支持可选隐藏推荐关注、消息提示与自定义首页顶部话题标签（仅 MITM x.com；注：原生 X App 启用证书锁定，仅受域名规则保护）。
+#!author=Akegarasu (composed from devchristian1337, fmz200, sooyaaabo, zirawell)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/x.png
+#!date=2026-12-12
+#!tag=去广告
+
+# =========================================================
+# @id: x
+# @origin: composed
+# @upstream[devchristian1337]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/devchristian1337/X.lpx | author=devchristian1337 | role=零依赖 GraphQL 广告/轮播/推荐关注/消息提示过滤开关设计
+# @upstream[devchristian1337-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/devchristian1337/X/devchristian1337_x-adblock.js | author=devchristian1337 | role=递归 entries 过滤核心（保护 cursor 与分页）
+# @upstream[fmz200-web]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/XWebAds.lpx | author=fmz200 | role=TweetDetail 详情页去广告路由补充
+# @upstream[fmz200-web-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/fmz200/XWebAds/fmz200_X_ads.js | author=fmz200 | role=TweetDetail 嵌套推广条目校验逻辑参考
+# @upstream[sooyaaabo-web]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/X_Web.lpx | author=sooyaaabo | role=PinnedTimelines 网页版自定义首页顶部话题标签规则
+# @upstream[sooyaaabo-enhance]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/sooyaaabo/X_Web/loon_XWeb.enhance.js | author=fmz200,sooyaaabo | role=72 项官方话题标签映射表参考
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/twitter.lpx | author=zirawell | role=纯广告与遥测埋点域名规则参考
+# @fetched-at: 2026-12-12
+# @audited-at: 2026-12-12
+# @local-patches: 剥离12KB Env()垫片；合并HomeTimeline/HomeLatestTimeline/TweetDetail/UserTweets/SearchTimeline为单脚本并补齐TimelineAddToModule(moduleItems)推广过滤；修复resolveTimelineToken空匹配TypeError、重复tab_label与留空透传；为pinned_tags说明加引号防止Clash按逗号截断；仅拦截纯广告遥测域名不拦截syndication/urls.api以免破坏第三方嵌入推文
+# =========================================================
+
+[Argument]
+# --- local ---
+remove_promoted = switch, true, tag=移除推广帖与回复广告, desc=移除时间线、推文详情页、用户主页与搜索结果中的推广条目
+remove_ad_carousels = switch, true, tag=移除广告轮播卡片, desc=移除时间线中的多卡广告轮播模块（Carousel）
+remove_who_to_follow = switch, false, tag=隐藏推荐关注模块, desc=移除时间线中插入的“推荐关注（Who to follow）”卡片
+remove_message_prompt = switch, false, tag=隐藏消息提示模块, desc=移除时间线中的消息提示与收件箱推广卡片
+pinned_tags = input, "", tag=自定义顶部话题标签, desc="留空保持原样；可填多个标签用逗号分隔（如：AI, 科技, 软件, 动漫）"
+
+[Rule]
+# --- local ---
+# 禁用 x.com QUIC 避免网页版流量绕过 MITM（保留 syndication 与 urls.api 不破坏第三方网页嵌入推文）
+AND, ((PROTOCOL, QUIC), (DOMAIN, x.com)), REJECT
+
+# --- from: zirawell ---
+DOMAIN, analytics.twitter.com, REJECT
+DOMAIN-SUFFIX, ads-twitter.com, REJECT
+DOMAIN-SUFFIX, p.twitter.com, REJECT
+DOMAIN-SUFFIX, scribe.twitter.com, REJECT
+
+[Script]
+# --- from: devchristian1337 ---
+# X 网页版/PWA GraphQL 时间线、推文详情、用户主页与搜索去广告
+response if ${url} ~= /^https:\/\/x\.com\/i\/api\/graphql\/[^/]+\/(?:HomeTimeline|HomeLatestTimeline|TweetDetail|UserTweets|UserTweetsAndReplies|SearchTimeline)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/x/main.js", {${remove_promoted}, ${remove_ad_carousels}, ${remove_who_to_follow}, ${remove_message_prompt}}) with tag="X网页版时间线与详情去广告", requires_body=true, timeout=15
+
+# --- from: sooyaaabo-web ---
+# X 网页版自定义首页顶部话题标签（pinned_tags 留空时原样透传）
+response if ${url} ~= /^https:\/\/x\.com\/i\/api\/graphql\/[^/]+\/PinnedTimelines(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/x/main.js", {${pinned_tags}}) with tag="X网页版顶部标签定制", requires_body=true, timeout=15
+
+[MITM]
+hostname = x.com

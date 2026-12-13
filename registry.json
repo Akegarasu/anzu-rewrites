@@ -678,6 +678,904 @@
         "allow_warnings": [],
         "notes": "全部采纳来源经逐行人工与静态审计；零外部网络请求、零持久化存储、零报错弹窗；精确 3 域 MITM。"
       }
+    },
+    {
+      "id": "x",
+      "name": "X (Twitter) 网页版净化",
+      "family": "loon",
+      "path": "modules/loon/x.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "devchristian1337",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/devchristian1337/X.lpx",
+          "author": "devchristian1337",
+          "homepage": "https://github.com/devchristian1337/loon-plugins",
+          "role": "零依赖 GraphQL 广告/轮播/推荐关注/消息提示过滤开关设计",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "3d9ae985089d7e0ee7d7f205fa63bb6babfcf6e16028c13547f0332e778885e7",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "devchristian1337-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/devchristian1337/X/devchristian1337_x-adblock.js",
+          "author": "devchristian1337",
+          "homepage": "https://github.com/devchristian1337/loon-plugins",
+          "role": "递归 entries 过滤核心（保护 cursor 与分页）",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "dd78f9cdd1d4790f631f2a69408c14295a7edbe33268cabfc5ddcb395078e016",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200-web",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/XWebAds.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "TweetDetail 详情页去广告路由补充",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "0d3bf3d25abeadd8767dea798fe1a821783fb0091c38cd8bdf73673770699925",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200-web-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/fmz200/XWebAds/fmz200_X_ads.js",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "TweetDetail 嵌套推广条目校验逻辑参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "c6cd92e41ccc24cda6fbadcc3cefb1538294353ad809c40855cb1224f8bf2a6a",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo-web",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/X_Web.lpx",
+          "author": "sooyaaabo",
+          "homepage": "https://loonlab.103516.xyz/Plugin/",
+          "role": "PinnedTimelines 网页版自定义首页顶部话题标签规则",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "f3115402b36e119a1d37b90fc83e0db0c595ea42dd801a0e0559afaf91a88237",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo-enhance",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/sooyaaabo/X_Web/loon_XWeb.enhance.js",
+          "author": "fmz200, sooyaaabo",
+          "homepage": "https://loonlab.103516.xyz/Plugin/",
+          "role": "72 项官方话题标签映射表参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "f7d512c6523162403e7907c66c626c0cff80a202573f05b77acfc445884170b4",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/twitter.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "纯广告与遥测埋点域名规则参考",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "4a197834be9ce1204d148ac71fe3bfe875c150c9254ed50cc0401e1a7260dcc7",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/x/main.js",
+          "from_upstream": "devchristian1337-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/devchristian1337/X/devchristian1337_x-adblock.js",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "dd78f9cdd1d4790f631f2a69408c14295a7edbe33268cabfc5ddcb395078e016",
+          "patches": [
+            "以 devchristian1337 递归 entries 过滤核心为基座，合并 fmz200 的 TweetDetail 子项 entryId/itemContent 推广检查并扩展至 UserTweets、SearchTimeline 与 TimelineAddToModule(moduleItems)",
+            "合并 PinnedTimelines 72 项话题标签定制并剥离 12KB Env() 垫片",
+            "修复上游 resolveTimelineToken 未判空崩溃，以及美式橄榄球/家居园艺 tab_label 冲突",
+            "pinned_tags 留空或无有效匹配时原样透传，绝不误清空用户原有固定列表"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/x.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/X.png",
+          "fetched_at": "2026-12-12",
+          "upstream_sha256": "feaedd5fb92822cb96bb9e39c96d3f92063d8165e58a40aaff0ec86ea6cb78c7",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "仅 MITM 单域 x.com，不触碰证书锁定的 api.x.com / api.twitter.com 以免干扰原生 X App",
+        "仅拦截纯广告/遥测域名（ads-twitter/analytics/p/scribe.twitter.com），保留 syndication 与 urls.api 以免破坏第三方网页嵌入推文",
+        "提供 5 个 [Argument] 控件（并为含英文逗号的 desc 加双引号防止 Clash 解析截断）：推广帖与广告轮播默认开启，推荐关注与消息提示默认关闭，顶部话题标签留空保持原样"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-12",
+        "mitm_hosts": [
+          "x.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零外部网络请求、零持久化存储、零弹窗；仅单域 x.com MITM。"
+      }
+    },
+    {
+      "id": "taobao",
+      "name": "淘宝去广告",
+      "family": "loon",
+      "path": "modules/loon/taobao.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Taobao_remove_ads.lpx",
+          "author": "RuCu6, 可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "核心 MTOP 广告拦截、全屏开屏图正则与基础埋点域名",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "7ef81847de7176b6544f19e2429e5b198c8abd3658bbed1269a0492d9c0f58f7",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Taobao_remove_ads/kelee_Taobao_remove_ads.js",
+          "author": "RuCu6, 可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "开屏视频、图片与 Poplayer 活动弹窗清理脚本",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "3ccb2093683d84a0085a24506fb04d3ac87713e8e1bade764711816e8908d903",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/TaoBao.lpx",
+          "author": "RuCu6, ishowshu, 可莉",
+          "homepage": "https://loonlab.103516.xyz/Plugin/",
+          "role": "淘宝专属 UA 的 AMDC HTTPDNS 阻断与菜鸟广告接口补充",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "04fd8ba93eb84c80da0d8cbca8e61fb20d0a8fcfc3c2d8ace54417e281a8ddbf",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ishowshu",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ishowshu/taobao.lpx",
+          "author": "树先生, 可莉",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "gw.alicdn.com 明确全屏尺寸开屏图正则参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "ac3d3366685282e61b34a74928ee34ce218e003b69bd0c5e5b55432d64d1f13a",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "mist-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/mist-whisper/Taobao_remove_ads/ishowshu_taobao.js",
+          "author": "RuCu6, ishowshu",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "items.bizData 判空保护参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "b74fbc688df721b93b92c661b8c85cc75cbeced7f6cd6bd08d4361d2b3e810f5",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/taobao/main.js",
+          "from_upstream": "kelee-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Taobao_remove_ads/kelee_Taobao_remove_ads.js",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "3ccb2093683d84a0085a24506fb04d3ac87713e8e1bade764711816e8908d903",
+          "patches": [
+            "合并 mist-script 对 items.bizData 的判空保护并移除调试 console.log",
+            "修复上游 default 分支漏 return 导致重复调用 $done 的问题，空包体与解析失败原样透传"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/taobao.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Taobao.png",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "577e68d916ec72d4b6b44dfdab3247c1fc8c22d92184f52bdf86c2a99462dc0e",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "仅拦截 5 个核心广告/遥测埋点域名（剔除 *.simba.taobao.com 直通车点击跳转域名与 hudong.alicdn.com 互动页）",
+        "剔除 ishowshu 宽泛 USER-AGENT 拦截与无分辨率限定的 heic.alicdn.com 正则，避免误杀正常商品/UI 图片；全屏开屏大图改用 reject(404) 避免返回 JSON 给图片解码器",
+        "剥离易误伤首页流的 mtop.taobao.wireless.home.newface.awesome.get 拦截，仅保留下拉二楼 volvo.secondfloor.getconfig",
+        "补齐 gw.alicdn.com 到 MITM，新增 acs/guide-acs QUIC 与 amdc 域名明文 HTTPDNS 降级规则（仅限淘宝 UA），并提供 3 项 [Argument] 开关"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-13",
+        "mitm_hosts": [
+          "acs.m.taobao.com",
+          "guide-acs.m.taobao.com",
+          "gw.alicdn.com",
+          "heic.alicdn.com",
+          "poplayer.template.alibaba.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零外部网络请求、零返利/比价劫持、零支付与登录域名 MITM。"
+      }
+    },
+    {
+      "id": "pinduoduo",
+      "name": "拼多多综合净化",
+      "family": "loon",
+      "path": "modules/loon/pinduoduo.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/PinDuoDuo_remove_ads.lpx",
+          "author": "ZenmoFeiShi, 可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "2026 细粒度推荐流拦截、HTTPDNS/QUIC 降级与订单/物流/个人中心净化",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "bf3870f963ac40fe39c5f81be36cd23b53be2a07fe2bc4558978b873a8103893",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/PinDuoDuo_remove_ads/kelee_PinDuoDuo_remove_ads.js",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "取件页本地 GIF 容器与 __NEXT_DATA__ 数据裁剪参考（已彻底剔除第三方远程 JS 注入）",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "63af2e44da24da11f5c1bc930aefdcef2ce16aa65293be3e80ba8520d46e9c58",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/rucu6/pinduoduo.lpx",
+          "author": "RuCu6, ZenmoFeiShi, 可莉",
+          "homepage": "https://github.com/RuCu6",
+          "role": "开屏、全局弹窗、取件码推广、先用后付推荐、首页瀑布流与评价/取件页入口",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "92a6aee02125335889dd06073b4989343693ee4e43982544e8fcec8fcb92ae74",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/pinduoduo/rucu6_pinduoduo.js",
+          "author": "RuCu6",
+          "homepage": "https://github.com/RuCu6",
+          "role": "首页 top_skin 与评价页/取件页纯本地 CSS 净化核心",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "817d4582c77a063e5716866d19aedc4944170996eb8a7ff3bf5392bfe9053dbb",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zenmofeishi",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/Pinduoduo.lpx",
+          "author": "怎么肥事",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "homepage/hub/refresh 路由与 titan-mt 阻断参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "4ccce90f600911e8ac854a1a1339f0dda9f13d2eec6d553aba6d8fa9a78ec5ae",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zenmofeishi-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/Pinduoduo/ZenmoFeiShi_Pinduoduo.js",
+          "author": "怎么肥事",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "底栏链接 pageOf(link) 去 query 精准匹配参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "587448986828c98251a8ca26d7322ca61a57f27beb8600cf96c4e3819f47c39c",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ishowshu",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ishowshu/pdd-rewrite.lpx",
+          "author": "树先生",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "关注页热门推荐与红点提示接口补充",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "7e963da907ac6fd03576964845f9f17b4b0b9de37567e3475dd0f6e49ca7be5c",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/pdd.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "升级弹窗、快团团/直播推广与 yangkeduo 埋点域名补充",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "3eae606ad53f8f4631e9b307edd29ac4e17c2368b8a26e64e989c5934b0b4793",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/Pinduoduo.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "多多买菜红包推荐列表接口补充",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "299808ec49e86ab076d5b6cce423538831e64a11fac600fe832d8f00df47fdd1",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/pinduoduo/main.js",
+          "from_upstream": "rucu6-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/pinduoduo/rucu6_pinduoduo.js",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "817d4582c77a063e5716866d19aedc4944170996eb8a7ff3bf5392bfe9053dbb",
+          "patches": [
+            "整合 ZenmoFeiShi 底栏 pageOf(link) 去 query 精准匹配，并保护空过滤结果不致清空底栏",
+            "整合 Kelee 首页顶部频道促销图标剥离与取件页本地 GIF 容器/__NEXT_DATA__ 数据裁剪，彻底剔除将官方 Next.js 静态包替换为第三方远程 JS 的高危行为",
+            "修复上游空包体未 return 导致重复 $done；__NEXT_DATA__ 序列化转义 < 与行分隔符并补齐空过滤保护；放宽取件页 CSS 类名选择器与大小写 </head> 检测",
+            "全面接入 Loon [Argument] 对象开关（clean_bottom_tabs/clean_home_ads/hide_home_icons/hide_home_top_tabs）"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/pinduoduo.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/PinDuoDuo.png",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "9faa71661431fde871615c72f2804ac8a2a330c8c01411d05787447fce3703df",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "直接拒绝含 2335 处 _0x 重度混淆与 Cookie 外发风险的 fmz200/pdd_guoyuan",
+        "彻底移除 Kelee 取件页脚本对 kelee.one 第三方 JS bundle 的运行时替换，改用纯本地 CSS + JSON 裁剪",
+        "剔除 zirawell 封锁 m.pinduoduo.net、ishowshu/ZenmoFeiShi 93 条易过期的硬编码 /32 IP 及易导致红点无法同步清除的 clear_tab_red_dot 拦截，改用动态 HTTPDNS（锚定路径边界）+ QUIC + Titan 阻断",
+        "采用分接口 caterham/v3/query 拦截并保留 order_detail_group 元数据仅删 goods_list；全部 JQ 表达式补齐 object/array 类型守卫",
+        "提供 9 项 [Argument] 可视化开关：默认保留首页金刚区图标、顶部文字频道与首页商品流，按需可一键隐藏"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-13",
+        "mitm_hosts": [
+          "api.pinduoduo.com",
+          "api.yangkeduo.com",
+          "m.pinduoduo.net",
+          "mobile.yangkeduo.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零外部网络请求、零第三方远程脚本注入、零支付/登录域名 MITM。"
+      }
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube 综合去广告与增强",
+      "family": "loon",
+      "path": "modules/loon/youtube.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "tomcatxue",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/TomCatXue/YouTube_Ad.plugin",
+          "author": "Maasea, gholts, RuCu6, devchristian1337",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "四脚本 UMP/Protobuf 增强编排、QUIC 防穿透与零外联字幕机翻配置",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "3cf975234788540128e364fc8a351c9f088a137bef37a5e65e16e53d8435cfff",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "tomcatxue-key",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_key.js",
+          "author": "gholts, TomCatXue",
+          "homepage": "https://github.com/gholts/surge",
+          "role": "Onesie 播放加密密钥提取脚本",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "39e3f12a9e31ff74c2768cc467bb989188c212b5dbd5cbb8743f62d961922ea1",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "tomcatxue-request",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_request.js",
+          "author": "gholts, TomCatXue",
+          "homepage": "https://github.com/gholts/surge",
+          "role": "广告切片、initplayback、videoplayback 画质协商与 log_event 请求处理",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "b1daa514032c933b4942f7b72d5c2b5f4c95f4262592d3f5d1fe42750cd29061",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "tomcatxue-response",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_response.js",
+          "author": "gholts, TomCatXue",
+          "homepage": "https://github.com/gholts/surge",
+          "role": "Protobuf 页面/播放/Shorts 去广告、画中画后台 4x 倍速、精彩跳转、通勤模式与零外联字幕机翻",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "3737311df61bbb7c21fbb51f4345586eeb4bb9a1c19629aef10d3bf7b3416e81",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "tomcatxue-ump",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_ump.js",
+          "author": "gholts, TomCatXue",
+          "homepage": "https://github.com/gholts/surge",
+          "role": "UMP Onesie 加密流媒体响应解密、清洗与容错回退",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "ee4f19c5d19deb3917b1f29674916946b8ba361e82c45adca32e23164ceaae49",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "gholts",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/gholts/youtube-enhance.lpx",
+          "author": "gholts",
+          "homepage": "https://github.com/gholts/surge",
+          "role": "原版 UMP/Protobuf 增强与 initplayback autoHd 传参参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "912195b2d83e2f20aceb9ca3bf593b6591f1c88f9ecec26282dc9b8ae1f47846",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "devchristian1337",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/devchristian1337/YouTube.lpx",
+          "author": "devchristian1337",
+          "homepage": "https://github.com/devchristian1337/loon-plugins",
+          "role": "QUIC 防穿透、Alt-Svc 清理与 youtubei-att App Attest 域名覆盖参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "2b0c718b22a0e03edf7535e3642bc9a62b63a580f46e1fe1d71d0de180feb0d4",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/youtube/key.js",
+          "from_upstream": "tomcatxue-key",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_key.js",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "39e3f12a9e31ff74c2768cc467bb989188c212b5dbd5cbb8743f62d961922ea1",
+          "patches": [
+            "将 4 处无参 $done() 替换为 $done({})",
+            "为 Uint8Array.prototype.toBase64 补充旧版 JavaScriptCore 回退实现"
+          ]
+        },
+        {
+          "kind": "script",
+          "path": "assets/scripts/youtube/request.js",
+          "from_upstream": "tomcatxue-request",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_request.js",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "b1daa514032c933b4942f7b72d5c2b5f4c95f4262592d3f5d1fe42750cd29061",
+          "patches": [
+            "修复请求脚本异常分支无参 $done() 在 Clash Loon 模式下断开连接的问题，改为 $done({})",
+            "为 Uint8Array.fromBase64 补充旧版 JavaScriptCore 回退实现并对齐 autoHd 默认值为 false"
+          ]
+        },
+        {
+          "kind": "script",
+          "path": "assets/scripts/youtube/response.js",
+          "from_upstream": "tomcatxue-response",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_response.js",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "3737311df61bbb7c21fbb51f4345586eeb4bb9a1c19629aef10d3bf7b3416e81",
+          "patches": [
+            "将 2 处无参 $done() 替换为 $done({}) 并补充 Uint8Array.fromBase64 旧版 JSC 回退",
+            "修复 translateCaptions 中 track.isTranslatable 未调 setField、ASR 覆盖人工字幕、en-* 变体误翻、hasDefaultTrack 与重复 tlang 参数防护；对齐 autoHd/onTheGo/translation_enabled 默认值为 false"
+          ]
+        },
+        {
+          "kind": "script",
+          "path": "assets/scripts/youtube/ump.js",
+          "from_upstream": "tomcatxue-ump",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/TomCatXue/YouTube_Ad/TomCatXue_youtube_ump.js",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "ee4f19c5d19deb3917b1f29674916946b8ba361e82c45adca32e23164ceaae49",
+          "patches": [
+            "将 2 处无参 $done() 替换为 $done({}) 并补充 Uint8Array.fromBase64 旧版 JSC 回退",
+            "同步 Captions schema 与 translateCaptions 字幕机翻并对齐 autoHd/onTheGo 默认值为 false；在缺少 CompressionStream/DecompressionStream 的 Clash 运行时显式记录回退日志并保持安全回退至 /youtubei/v1/player"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/youtube.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/YouTube.png",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "86fb46d7bdf6e14d9e62f94fc04b0126b4233231495cc5e4d77934656b931b41",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "淘汰依赖外部 init-stream.maasea.workers.dev 的 Maasea 路线，采用零外联 gholts/TomCatXue 四脚本架构",
+        "补齐 initplayback/ump 参数传递，移除 ad_break 与 log_event 无用的 requires_body，扩展 googlevideo.com 多级子域与 :443 覆盖并支持 youtubei-att.googleapis.com",
+        "去重 QUIC 与 UDP/443 重复规则，收敛 MITM 为精确 5 域（移除冗余 rr*.googlevideo.com 与未使用域名）",
+        "按默认预设提供 11 项 [Argument] 开关；确认并保留 Clash 下无 CompressionStream 时 gzip UMP 自动安全回退至 /youtubei/v1/player 的兼容策略"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-13",
+        "mitm_hosts": [
+          "*.googlevideo.com",
+          "s.youtube.com",
+          "www.youtube.com",
+          "youtubei-att.googleapis.com",
+          "youtubei.googleapis.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [
+          "unsupported-web-api"
+        ],
+        "notes": "全部 4 份脚本及内置 33.9KB On-the-Go UI Protobuf 载荷经逐行与解码审计；零混淆、零 $httpClient 外联、零弹窗，仅本地 $persistentStore 缓存 YouTubeConfig/YouTubeQuality；内置 MIT 协议 @noble/ciphers 与 @noble/hashes 纯 JS 实现。已知限制：Clash JSC 无 CompressionStream/DecompressionStream，gzip 压缩的 UMP 响应由 ump.js 按既定回退路线安全回退至 /youtubei/v1/player 由 response.js 净化。"
+      }
+    },
+    {
+      "id": "jd",
+      "name": "京东纯净去广告",
+      "family": "loon",
+      "path": "modules/loon/jd.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "ccyykk666",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ccyykk666/Jingdong_remove_ads.lpx",
+          "author": "ccyykk666, RuCu6",
+          "homepage": "https://github.com/ccyykk666/Loon-Plugin",
+          "role": "2026 京东全场景净化、wareBusiness 压缩降级与 Content-Encoding 安全守卫",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "55563a7d7763e72f3b6cbd3e89651f4c84aef709a4f297939d91ff3f02320a97",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ccyykk666-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/Jingdong_remove_ads/ccyykk666_Jingdong_remove_ads.js",
+          "author": "ccyykk666, RuCu6",
+          "homepage": "https://github.com/ccyykk666/Loon-Plugin",
+          "role": "首页/订单/物流/我的/商品页/智能上下文推荐流核心脚本",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "f6531b0628c8b1e24b645f0b29c66db59dff6c1415ebd48bd404c3a7be1f9005",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/jingdong/rucu6_jingdong.js",
+          "author": "RuCu6",
+          "homepage": "https://github.com/RuCu6",
+          "role": "订单服务中心精选特惠卡片清理参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "a8115b3c60d3e9ad76d9bd0e6bb1edf07b73bd569dbd80b7efbbcf7bd3059322",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/jd-App.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "屏蔽强制更新接口、纯广告埋点域名与 HTTPDNS 阻断参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "bcb8fbb9ab7aa503b46734f5acacbd68ece137cd2f03a9bf97e5c13d074add34",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/zirawell/jd-App/zirawell_jd.js",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "readCustomSurfaceList 底部导航栏精简参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "ddf9ec8ab97d5e5a5e1bc171c0301350ba42f41b9dcd129c166c6a192ecb7957",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/JD.com.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "直播小窗接口 getWidgetV1052 与 HTTPDNS 规则补充",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "8b121f73c8eca55cb87f91519a39c2b9269a768e1ea25d8a7bb9fcd3f5368d5a",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/JD_remove_ads.lpx",
+          "author": "RuCu6, Maasea",
+          "homepage": "https://hub.kelee.one",
+          "role": "jddebug 诊断接口拦截与 basicConfig 配置参考",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "fef88a9ecfca66eb61bdaaf2b6f338ba2cf7099043212ffe453bfe72aa1e3255",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/jd/main.js",
+          "from_upstream": "ccyykk666-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/Jingdong_remove_ads/ccyykk666_Jingdong_remove_ads.js",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "f6531b0628c8b1e24b645f0b29c66db59dff6c1415ebd48bd404c3a7be1f9005",
+          "patches": [
+            "整合 RuCu6 订单页 virtualServiceCenter 精选特惠卡片清理与 zirawell 底栏精简（readCustomSurfaceList 含空结果保护）",
+            "整合 xview2Config（targetId 34/90/141）弹窗清理，消除同 URL 两条重写冲突",
+            "移除 Clash 响应阶段不可用的 $request.body 依赖，改用 URL 查询参数、x-referer-page 与 adIds 综合判定并将消息页推荐纳入 order_ads 开关",
+            "改用严格模式 IIFE，无修改或解析异常时原样透传 $done({})，并接入 5 项 [Argument] 对象开关"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/jd.png",
+          "from_upstream": null,
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/JD.png",
+          "fetched_at": "2026-12-13",
+          "upstream_sha256": "b0fd94c3591e4b9d3334aa662eca66eda38898361dde00d9d9d791876d7c9caa",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "彻底排除全部慢慢买/京推推/so168 比价与返利脚本，杜绝 SKU 浏览记录外传、Cookie 抓取与第三方 CDN 注入",
+        "剔除在 Clash 中会翻译为 NETWORK,tcp 导致 api.m.jd.com 全面断网的 PROTOCOL,TCP 规则与被 jddebug.com 覆盖的死 URL-REGEX 规则，改用 basicConfig + QUIC + dns.jd.com HTTPDNS 阻断",
+        "保留 wqs.jd.com 与 kepler 域名不影响微信京东小程序与外部唤起，仅 MITM 单域 api.m.jd.com",
+        "为全部 JQ 表达式补齐 object/array 类型守卫并将 queryPagePopWindow 与消息页推荐纳入 [Argument] 开关控制"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-13",
+        "mitm_hosts": [
+          "api.m.jd.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零外部网络请求、零持久化存储、零返利/比价外传；仅单域 api.m.jd.com MITM。"
+      }
+    },
+    {
+      "id": "weibo",
+      "name": "微博纯净去广告",
+      "family": "loon",
+      "path": "modules/loon/weibo.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "rucu6",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/rucu6/weibo.lpx",
+          "author": "RuCu6, zmqcherish",
+          "homepage": "https://github.com/RuCu6",
+          "role": "官方微博全场景去广告核心规则与脚本路由骨架",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "c6e43b608e0f69cd0debd952a4abd183623a07b4666748992fd003318f3812fa",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/weibo/rucu6_weibo.js",
+          "author": "RuCu6, zmqcherish",
+          "homepage": "https://github.com/RuCu6",
+          "role": "开屏、信息流、评论区、发现页、超话、个人页与视频流主净化脚本",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "7498cbef4c2f3293afebc3a686faec63220e27a62cd16303c18db2371bf529f3",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200-ads",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/fmz200/weibo/fmz200_weibo_ads.js",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "评论区混合流（container_detail_mix/mix_comments）、转发流（container_detail_forward）与 ad_state 特征补充",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "0f1f3eba5b2c96f4f089525ad033b578b6a18a2fd99eb95409e5b0816f4a4b34",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200-vip",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/fmz200/weibo_vip/fmz200_weibo_vip.js",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "本地解锁会员 App 图标并清空 VIP 角标参考",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "046afd2d7b053295a6b36d2492b2dedb3d57f2a9476232a070f81b7536e7d799",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zenmofeishi",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/WB.lpx",
+          "author": "ZenmoFeiShi",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "2026 荐读/ad_marked/dynamic_info 新广告特征、访客卡去脚标与弹窗/更新接口拦截参考",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "d9a3292a56b6eb12547a6e5c994ef60d2e54ea7cb6ea5d61aac9be8539036ce3",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Weibo_remove_ads.lpx",
+          "author": "RuCu6, zmqcherish, 可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "官方微博图标来源与规则交叉校对",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "37d24be4a322528cb04b17d9219cbf88b7c13b38d9f4a3e6d0c0803b839dfa11",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/weibo/main.js",
+          "from_upstream": "rucu6-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/weibo/rucu6_weibo.js",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "7498cbef4c2f3293afebc3a686faec63220e27a62cd16303c18db2371bf529f3",
+          "patches": [
+            "包装为严格模式 IIFE，修复空响应缺 return 与 JSON.parse 无 try/catch 兜底，安全处理 sdkad.php 尾部 OK 后缀",
+            "修复 /v1/ad/preload 中 obj.ads.creatives 死代码、/2/page 中 card_group 反转过滤、/2/profile/me 中 click.modules 空链及 7 处潜在空对象 hasOwnProperty 崩溃",
+            "融合 ZenmoFeiShi 与 fmz200 的荐读/ad_marked/ad_state/dynamic_info/actionlog 广告特征、profilevisitor 去脚标、container_detail_mix/forward 与 mix_comments 过滤以及 appicon 清 VIP 角标",
+            "接入 clean_top_tabs、clean_avatar_decor、clean_hot_comment、clean_profile_me 与 unlock_vip_icon 五项 [Argument] 开关"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/weibo.png",
+          "from_upstream": "kelee",
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Weibo.png",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "da0322f4715e301fc786086bc2fb1b25dc692d86b5bf19e9443027b49fd67a73",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "直接拒绝含 9100+ _0x 混淆与第三方域外联的 ddgksf2013/WeiboEnhanced，以及含 eval 的 ddgksf2013/WeiboAds、fmz200_weibo_main 与 zmqcherish_weibo_main",
+        "剔除宽泛通配符 *.weibo.cn 与 *.weibo.com MITM，收敛为与规则一一对应的 8 个精确业务域名",
+        "补充 api.weibo.cn QUIC 阻断，并将 uve 纯埋点/广告素材子域拦截置于 uve.weibo.com DIRECT 之前以免破坏开屏脚本与冷启动",
+        "提供 6 项 [Argument] 独立开关（首页顶部分组、头像挂件、信息流热评、我的页面、会员应用图标默认开启；版本更新拦截默认关闭）"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-14",
+        "mitm_hosts": [
+          "api.weibo.cn",
+          "bootpreload.uve.weibo.com",
+          "bootrealtime.uve.weibo.com",
+          "card.weibo.com",
+          "new.vip.weibo.cn",
+          "sdkapp.uve.weibo.com",
+          "wbapp.uve.weibo.com",
+          "weibo.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零 eval、零外部网络请求、零持久化存储、零通知弹窗；精确 8 域 MITM。"
+      }
+    },
+    {
+      "id": "weibo-lite",
+      "name": "微博轻享版去广告",
+      "family": "loon",
+      "path": "modules/loon/weibo-lite.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "ccyykk666",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ccyykk666/weibo_ad.lpx",
+          "author": "ccyykk666",
+          "homepage": "https://github.com/ccyykk666",
+          "role": "微博轻享版核心开屏拦截、发现页 JQ 清理与脚本路由基座",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "983315ba494b8de80631e6b92643d0c9dd94daeff59d2da84cdef137ae6dc713",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ccyykk666-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/weibo_ad/ccyykk666_weibo_ad_filter.js",
+          "author": "ccyykk666",
+          "homepage": "https://github.com/ccyykk666",
+          "role": "时间线、评论区高亮与广告、详情页热搜、话题卡片、个人中心及会员标识过滤脚本",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "90c0b015de52a8ed50877b38f2aa2f9daa6b6d29bb624194517de675a337d0ac",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Weibo_intl_remove_ads.lpx",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "发现页趋势热门视频流（cardlist?v_f=2）拦截与轻享版图标来源",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "78f41ea7e4c1798031c60a48f268d2e85e5e969bdc561a9d2b9736e714e3f16e",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/WeiBo_Intl.lpx",
+          "author": "sooyaaabo, Keywos, kokoryh, 可莉",
+          "homepage": "https://loonlab.103516.xyz/Plugin/",
+          "role": "热推用户（hot_search_users）与私信绿洲诱导（treehole）拦截规则补充",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "f3b58b1b85c9926fe709836eb00d614196f679337e8a703b7efcecf0725378c6",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/weibo-lite/main.js",
+          "from_upstream": "ccyykk666-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/weibo_ad/ccyykk666_weibo_ad_filter.js",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "90c0b015de52a8ed50877b38f2aa2f9daa6b6d29bb624194517de675a337d0ac",
+          "patches": [
+            "包装为严格模式 IIFE 并加固 $request/$response 与非对象 JSON 兜底",
+            "接入 clean_user_center 与 clean_vip_marks 开关，未启用对应项时原样透传避免无效序列化",
+            "补充 mblogtypename 与 is_ad 广告字段判定"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/weibo-lite.png",
+          "from_upstream": "kelee",
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Weibo_intl.png",
+          "fetched_at": "2026-12-14",
+          "upstream_sha256": "446532ca46099e253cab2576cc1fb84b982d1bd1270bf4e56cc7f584df6e629e",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "整合 ccyykk666 轻享版核心脚本、Kelee 发现页视频流拦截与 sooyaaabo 热推/树洞拦截，去重同 URL 冲突规则",
+        "补充 api.weibo.cn 与 weibointl.api.weibo.cn QUIC 及 dns.weibo.cn HTTPDNS 阻断",
+        "为 JQ 表达式补充根对象类型守卫，提供 clean_discover、clean_user_center 与 clean_vip_marks 三项 [Argument] 开关，收敛 MITM 至 4 个精确域名"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-14",
+        "mitm_hosts": [
+          "api.weibo.cn",
+          "bootpreload.uve.weibo.com",
+          "bootrealtime.uve.weibo.com",
+          "weibointl.api.weibo.cn"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零 eval、零外部网络请求、零持久化存储、零通知弹窗；精确 4 域 MITM。"
+      }
     }
   ]
 }

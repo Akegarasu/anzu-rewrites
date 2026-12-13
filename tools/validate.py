@@ -78,6 +78,12 @@ JS_REMOTE_ASSET_RE = re.compile(
     r"""https?://[^\s"'`<>]+\.(?:js|mjs|cjs|plugin|lpx|sgmodule|module|list|jq)(?:[?#][^\s"'`<>]*)?""",
     re.IGNORECASE,
 )
+CLASH_UNSUPPORTED_WEB_API_RE = re.compile(
+    r"\b(?:CompressionStream|DecompressionStream|ReadableStream|WritableStream|TransformStream)\b"
+)
+REQUEST_BODY_ACCESS_RE = re.compile(
+    r"""\$request\s*\??\.\s*body\b|\$request\s*(?:\?\.)?\[\s*['"]body['"]\s*\]"""
+)
 
 
 class Reporter:
@@ -452,6 +458,27 @@ def strip_inline_comment(line: str) -> str:
     return line.strip()
 
 
+def split_comma_respecting_quotes(text: str) -> list[str]:
+    parts: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    for ch in text:
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+            buf.append(ch)
+        elif ch == ",":
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    parts.append("".join(buf))
+    return parts
+
+
 def check_self_hosted_url(
     url: str,
     raw_base: str,
@@ -461,21 +488,21 @@ def check_self_hosted_url(
     rep: Reporter,
     expected_prefix: str = "assets/",
     referenced_assets: set[str] | None = None,
-) -> None:
+) -> str | None:
     cleaned = url.strip().strip('"').strip("'")
     if not cleaned:
         rep.error(scope, f"{field}: empty URL")
-        return
+        return None
     if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
         rep.error(scope, f"{field}: non-HTTP(S) or relative path not allowed ({cleaned})")
-        return
+        return None
     prefix = raw_base.rstrip("/") + "/"
     if not cleaned.startswith(prefix):
         rep.error(
             scope,
             f"{field}: third-party URL detected ({cleaned}); must be self-hosted under {prefix}{expected_prefix}",
         )
-        return
+        return None
     rel = cleaned[len(prefix) :].split("?", 1)[0].split("#", 1)[0]
     if not rel.startswith(expected_prefix):
         rep.error(scope, f"{field}: self-hosted asset path should live under {expected_prefix} (got {rel})")
@@ -486,6 +513,7 @@ def check_self_hosted_url(
         rep.error(scope, f"{field}: file exists ({rel}) but is not registered in this module's assets[] in registry.json")
     elif referenced_assets is not None:
         referenced_assets.add(rel)
+    return rel
 
 
 def extract_kv_param(text: str, key: str) -> list[str]:
@@ -505,7 +533,7 @@ def validate_module_file(
     mod: dict[str, Any],
     raw_base: str,
     rep: Reporter,
-) -> None:
+) -> dict[str, set[str]]:
     family = mod["family"]
     mod_id = mod["id"]
     rel_path = mod["path"]
@@ -514,10 +542,11 @@ def validate_module_file(
     allow_warnings = set(audit.get("allow_warnings") or [])
     registered_assets = {a["path"] for a in (mod.get("assets") or []) if isinstance(a, dict) and "path" in a}
     referenced_assets: set[str] = set()
+    script_phases: dict[str, set[str]] = {}
 
     if not full_path.is_file():
         rep.error(rel_path, "registered module file does not exist on disk")
-        return
+        return script_phases
 
     expected_dir = f"modules/{family}/"
     expected_ext = ".plugin" if family == "loon" else ".sgmodule"
@@ -527,7 +556,7 @@ def validate_module_file(
 
     text = check_text_encoding(full_path, rel_path, rep)
     if text is None:
-        return
+        return script_phases
 
     lines = text.split("\n")
     has_name_header = False
@@ -595,11 +624,26 @@ def validate_module_file(
         # Section-specific checks
         if section == "argument":
             if "=" in line:
-                arg_name = line.split("=", 1)[0].strip()
+                arg_name, arg_rhs = line.split("=", 1)
+                arg_name = arg_name.strip()
                 if arg_name in seen_argument_names:
                     rep.error(scope, f"duplicate [Argument] name '{arg_name}' (likely merge collision)")
                 elif arg_name:
                     seen_argument_names.add(arg_name)
+                parts = split_comma_respecting_quotes(arg_rhs)
+                seen_option = False
+                for part in parts[1:]:
+                    trimmed = part.strip()
+                    if not trimmed:
+                        continue
+                    if "=" in trimmed and trimmed.split("=", 1)[0].strip().lower() in ("type", "tag", "desc"):
+                        seen_option = True
+                    elif seen_option:
+                        rep.error(
+                            scope,
+                            f"[Argument] '{arg_name}' has unquoted comma in tag=/desc= option (fragment: '{trimmed}'); "
+                            "wrap the option value in double quotes so Clash does not truncate it",
+                        )
 
         elif section == "mitm":
             if "=" not in line:
@@ -688,9 +732,10 @@ def validate_module_file(
 
         elif section == "script":
             if is_newer_loon_syntax(line):
+                phase_word = line.split(None, 1)[0].lower()
                 m_script = re.search(r"""\bthen\s+script\s*\(\s*["'`]([^"'`]+)["'`]""", line, re.IGNORECASE)
                 if m_script:
-                    check_self_hosted_url(
+                    rel_script = check_self_hosted_url(
                         m_script.group(1),
                         raw_base,
                         scope,
@@ -700,6 +745,8 @@ def validate_module_file(
                         "assets/scripts/",
                         referenced_assets,
                     )
+                    if rel_script:
+                        script_phases.setdefault(rel_script, set()).add(phase_word)
                 elif re.search(r"\bthen\s+script\s*\(", line, re.IGNORECASE):
                     rep.error(scope, "Loon script() call missing a quoted URL")
                 for url in extract_kv_param(line, "img_url") + extract_kv_param(line, "img-url"):
@@ -709,8 +756,12 @@ def validate_module_file(
             else:
                 if family == "surge" and is_classic_loon_script(line):
                     rep.error(scope, "Surge module contains classic Loon script line (triggers Loon mode in Clash)")
+                detected_phase: str | None = None
                 if is_classic_loon_script(line):
                     head_word = line.split(None, 1)[0].lower()
+                    detected_phase = (
+                        "request" if head_word == "http-request" else ("response" if head_word == "http-response" else head_word)
+                    )
                     if head_word == "dns":
                         rep.error(scope, "DNS scripts are not supported by Clash")
                     if head_word == "network-changed":
@@ -723,14 +774,21 @@ def validate_module_file(
                                 allow_warnings,
                             )
                 for stype in extract_kv_param(line, "type"):
-                    if stype.lower() in ("dns", "rule"):
+                    st_low = stype.lower()
+                    if detected_phase is None:
+                        detected_phase = (
+                            "request" if st_low == "http-request" else ("response" if st_low == "http-response" else st_low)
+                        )
+                    if st_low in ("dns", "rule"):
                         rep.error(scope, f"script type={stype} is not supported by Clash")
                 if extract_kv_param(line, "jq-path"):
                     rep.error(scope, "jq-path in [Script] is not supported by Clash (use [Body Rewrite] or [Rewrite])")
                 for url in extract_kv_param(line, "script-path"):
-                    check_self_hosted_url(
+                    rel_script = check_self_hosted_url(
                         url, raw_base, scope, "script-path", registered_assets, rep, "assets/scripts/", referenced_assets
                     )
+                    if rel_script and detected_phase:
+                        script_phases.setdefault(rel_script, set()).add(detected_phase)
                 for url in extract_kv_param(line, "img-url"):
                     check_self_hosted_url(
                         url, raw_base, scope, "img-url", registered_assets, rep, "assets/icons/", referenced_assets
@@ -786,6 +844,7 @@ def validate_module_file(
             rel_path,
             f"registered asset(s) in registry.json are not referenced by module: {', '.join(unreferenced_assets)}",
         )
+    return script_phases
 
 
 def validate_js_security(
@@ -793,6 +852,7 @@ def validate_js_security(
     mod: dict[str, Any],
     raw_base: str,
     rep: Reporter,
+    script_phases: set[str] | None = None,
 ) -> None:
     full_path = ROOT / asset_rel
     text = check_text_encoding(full_path, asset_rel, rep)
@@ -887,6 +947,25 @@ def validate_js_security(
                 f"script references external code/rule URL ({url}); self-host if fetched at runtime",
                 allow_warnings,
             )
+
+    # 7. Clash JSC compatibility checks (unsupported Web Streams API & $request.body in response-only scripts)
+    unsupported_apis = sorted(set(CLASH_UNSUPPORTED_WEB_API_RE.findall(code)))
+    if unsupported_apis:
+        rep.warn(
+            asset_rel,
+            "unsupported-web-api",
+            f"script references Web API(s) unavailable in Clash JSC ({', '.join(unsupported_apis)}); "
+            "ensure fallback is intentional and allowlist 'unsupported-web-api' if expected",
+            allow_warnings,
+        )
+
+    if script_phases == {"response"} and REQUEST_BODY_ACCESS_RE.search(code):
+        rep.warn(
+            asset_rel,
+            "response-reads-request-body",
+            "response-only script reads $request.body, which Clash never populates in http-response phase",
+            allow_warnings,
+        )
 
 
 def validate_registry(rep: Reporter) -> None:
@@ -1018,6 +1097,9 @@ def validate_registry(rep: Reporter) -> None:
             rep.error(scope, "assets must be a list")
             assets = []
 
+        # Module file content validation (run first so script phase info is available for JS checks)
+        script_phases = validate_module_file(mod, raw_base, rep)
+
         for a_idx, asset in enumerate(assets):
             a_scope = f"{scope}.assets[{a_idx}]"
             if not isinstance(asset, dict):
@@ -1066,12 +1148,9 @@ def validate_registry(rep: Reporter) -> None:
                     rep.error(a_scope, "asset with upstream_url must have fetched_at in YYYY-MM-DD format")
             if kind in TEXT_ASSET_KINDS:
                 if kind == "script":
-                    validate_js_security(a_path, mod, raw_base, rep)
+                    validate_js_security(a_path, mod, raw_base, rep, script_phases=script_phases.get(a_path))
                 else:
                     check_text_encoding(full_asset, a_path, rep)
-
-        # Module file content validation
-        validate_module_file(mod, raw_base, rep)
 
     # Check for unregistered module files on disk
     for dir_rel, ext in (("modules/loon", ".plugin"), ("modules/surge", ".sgmodule")):

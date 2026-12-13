@@ -1,0 +1,75 @@
+#!name=淘宝去广告
+#!desc=拦截淘宝开屏视频/图片广告、Poplayer 开屏活动弹窗、MTOP 广告接口及核心埋点域名，保留直通车点击跳转与互动页正常使用（含 AMDC HTTPDNS 与 QUIC 降级；注：受淘宝私有通道限制仅覆盖开屏与基础广告，首次生效建议清缓存后重启）。
+#!author=Akegarasu (composed from Kelee, RuCu6, sooyaaabo, ishowshu)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/taobao.png
+#!date=2026-12-13
+#!tag=去广告
+
+# =========================================================
+# @id: taobao
+# @origin: composed
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Taobao_remove_ads.lpx | author=RuCu6,可莉 | role=核心 MTOP 广告拦截、全屏开屏图正则与基础埋点域名
+# @upstream[kelee-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Taobao_remove_ads/kelee_Taobao_remove_ads.js | author=RuCu6,可莉 | role=开屏视频、图片与 Poplayer 活动弹窗清理脚本
+# @upstream[sooyaaabo]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/TaoBao.lpx | author=RuCu6,ishowshu,可莉 | role=淘宝专属 UA 的 AMDC HTTPDNS 阻断与菜鸟广告接口补充
+# @upstream[ishowshu]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ishowshu/taobao.lpx | author=树先生,可莉 | role=gw.alicdn.com 明确全屏尺寸开屏图正则参考
+# @upstream[mist-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/mist-whisper/Taobao_remove_ads/ishowshu_taobao.js | author=RuCu6,ishowshu | role=items.bizData 判空保护参考
+# @fetched-at: 2026-12-13
+# @audited-at: 2026-12-13
+# @local-patches: 仅拦截核心广告/埋点域名（剔除 *.simba.taobao.com 与 hudong.alicdn.com 以免影响直通车点击跳转与互动页）；剔除 ishowshu 宽泛 USER-AGENT 与无分辨率限定的 heic.alicdn.com 误杀正则；剔除易误伤首页的 mtop.taobao.wireless.home.newface.awesome.get 拦截；全屏开屏图片改用 reject(404) 避免返回 JSON 给图片解码器；补齐 gw.alicdn.com 到 MITM 并增加 MTOP QUIC 与 amdc 域名降级规则；接入 [Argument] 开关
+# =========================================================
+
+[Argument]
+# --- local ---
+block_splash = switch, true, tag=移除开屏广告, desc=拦截开屏视频/图片、开屏弹窗活动及全屏开屏大图
+block_mtop_ads = switch, true, tag=拦截 MTOP 广告接口, desc=拦截淘宝及阿里内嵌服务的开屏与广告接口
+block_second_floor = switch, true, tag=移除首页下拉二楼, desc=拦截首页下拉二楼活动配置（volvo.secondfloor）
+
+[Rule]
+# --- local ---
+# 禁用 MTOP 网关 QUIC 避免流量绕过 MITM
+AND, ((PROTOCOL, QUIC), (DOMAIN, acs.m.taobao.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, guide-acs.m.taobao.com)), REJECT
+# 仅对淘宝 UA 阻断明文 AMDC HTTPDNS（域名与裸 IP 双覆盖，不影响支付宝/高德/飞猪等其他阿里系 App）
+AND, ((URL-REGEX, "^http:\/\/amdc\.m\.taobao\.com\/amdc\/mobileDispatch"), (USER-AGENT, "%E6%B7%98%E5%AE%9D*")), REJECT
+
+# --- from: sooyaaabo ---
+AND, ((URL-REGEX, "^http:\/\/.+\/amdc\/mobileDispatch"), (USER-AGENT, "%E6%B7%98%E5%AE%9D*")), REJECT
+
+# --- from: kelee ---
+# 仅保留核心广告与遥测埋点域名（保留 simba 直通车点击跳转与 hudong 互动页）
+DOMAIN, adashx.m.taobao.com, REJECT
+DOMAIN, h-adashx.ut.taobao.com, REJECT
+DOMAIN, ut.taobao.com, REJECT
+DOMAIN, ossgw.alicdn.com, REJECT
+DOMAIN, ems.youku.com, REJECT
+
+[Rewrite]
+# --- from: kelee ---
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.alibaba\.advertisementservice\.getadv/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.alimama\.etao\.config\.query\/.+?etao_advertise/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.alimusic\.common\.mobileservice\.startinit/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.etao\.noah\.query\/.+tao_splash/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.film\.mtopadvertiseapi\.queryadvertise/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.fliggy\.crm\.screen\.(?:allresource|predict)/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.o2o\.ad\.gateway\.get/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.taobao\.idle\.home\.welcome/i && ${block_mtop_ads} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/acs\.m\.taobao\.com\/gw\/mtop\.trip\.activity\.querytmsresources/i && ${block_mtop_ads} == true then reject_dict(200)
+# 首页下拉二楼配置（已剥离易误伤首页流的 wireless.home.newface.awesome.get）
+request if ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.volvo\.secondfloor\.getconfig/i && ${block_second_floor} == true then reject_dict(200)
+# 全屏尺寸开屏图拦截（严格限定开屏分辨率，不误杀商品与 UI 图；返回 404 快速失败跳过开屏）
+request if ${url} ~= /^https:\/\/(?:gw|heic)\.alicdn\.com\/imgextra\/i\d\/\d*\/?[\w!]+-\d-(?:octopus|tps)-(?:1080|1125)-\d{4}\.(?:jpg|png)_(?:1\d{3}|9\d{2})x(?:\d|1\d{3}|9\d{2})q[59]0/i && ${block_splash} == true then reject(404)
+
+# --- from: sooyaaabo ---
+request if ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.cainiao\.adx\.flyad\.getad/i && ${block_mtop_ads} == true then reject_dict(200)
+
+# --- from: ishowshu ---
+request if ${url} ~= /^https:\/\/gw\.alicdn\.com\/imgextra\/i\d+\/[^/]+_!!\d+-\d+-tps-(?:720-1280|1080-1920|1125-1602|1242-2208)\.(?:jpg|png|jpeg)_[^/]+\.webp/i && ${block_splash} == true then reject(404)
+
+[Script]
+# --- from: kelee-script ---
+response if ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.(?:cloudvideo\.video\.query|wireless\.home\.splash\.awesome\.get)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/taobao/main.js") with tag="淘宝移除开屏广告", requires_body=true, timeout=15, enable=${block_splash}
+response if ${url} ~= /^https:\/\/poplayer\.template\.alibaba\.com\/\w+\.json/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/taobao/main.js") with tag="淘宝移除开屏弹窗", requires_body=true, timeout=15, enable=${block_splash}
+
+[MITM]
+hostname = acs.m.taobao.com, guide-acs.m.taobao.com, poplayer.template.alibaba.com, heic.alicdn.com, gw.alicdn.com

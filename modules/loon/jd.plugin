@@ -1,0 +1,100 @@
+#!name=京东纯净去广告
+#!desc=纯净移除京东开屏广告、首页推广与弹窗、底栏非核心入口（仅留首页/消息/购物车/我的）、订单与物流推广、个人中心与设置页红点、商品详情直播小窗/AI 助手/AI 评价总结及强制更新弹窗；零比价返利外传，仅解密单域 api.m.jd.com。
+#!author=Akegarasu (composed from ccyykk666, RuCu6, zirawell, fmz200, Kelee)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/jd.png
+#!date=2026-12-13
+#!tag=去广告
+
+# =========================================================
+# @id: jd
+# @origin: composed
+# @upstream[ccyykk666]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ccyykk666/Jingdong_remove_ads.lpx | author=ccyykk666,RuCu6 | role=2026 京东全场景净化、wareBusiness 压缩降级与 Content-Encoding 安全守卫
+# @upstream[ccyykk666-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/Jingdong_remove_ads/ccyykk666_Jingdong_remove_ads.js | author=ccyykk666,RuCu6 | role=首页/订单/物流/我的/商品页/智能上下文推荐流核心脚本
+# @upstream[rucu6-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/jingdong/rucu6_jingdong.js | author=RuCu6 | role=订单服务中心精选特惠卡片清理参考
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/jd-App.lpx | author=zirawell | role=屏蔽强制更新接口、纯广告埋点域名与 HTTPDNS 阻断参考
+# @upstream[zirawell-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/zirawell/jd-App/zirawell_jd.js | author=zirawell | role=readCustomSurfaceList 底部导航栏精简参考
+# @upstream[fmz200]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/JD.com.lpx | author=fmz200 | role=直播小窗接口 getWidgetV1052 与 HTTPDNS 规则补充
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/JD_remove_ads.lpx | author=RuCu6,Maasea | role=jddebug 诊断接口拦截与 basicConfig 配置参考
+# @fetched-at: 2026-12-13
+# @audited-at: 2026-12-13
+# @local-patches: 彻底排除全部含返利/Cookie外传/第三方CDN注入的比价脚本；剔除在 Clash 中会翻译为 NETWORK,tcp 导致 api.m.jd.com 断网的 PROTOCOL,TCP 规则与被 jddebug.com 覆盖的死 URL-REGEX 规则，改用 basicConfig + QUIC + dns.jd.com HTTPDNS 阻断；保留 wqs.jd.com/kepler 不影响微信京东与外链唤起；合并 xview2Config 同 URL 规则进脚本；加固全部 JQ 类型守卫并将 queryPagePopWindow 与消息页推荐纳入开关控制；收敛至单域 api.m.jd.com MITM 并提供 6 项 [Argument] 开关
+# =========================================================
+
+[Argument]
+# --- local ---
+home_clean = switch, true, tag=首页净化, desc=移除首页推广楼层、悬浮动图、下拉二楼、气泡提示、搜索热词与弹窗配置
+clean_bottom_tabs = switch, true, tag=精简底部标签栏, desc=隐藏底栏逛/视频等非核心入口，仅保留首页、消息、购物车与我的
+order_ads = switch, true, tag=订单与物流页净化, desc=移除订单详情/订单列表/物流与消息页横幅、特惠卡片、保险评价引导与推荐流
+profile_clean = switch, true, tag=我的页面净化, desc=移除个人中心推广楼层、弹窗、PLUS 卡片、设置页红点及圈子推荐
+product_clean = switch, true, tag=商品详情页净化, desc=移除商品页直播小窗、AI 助手、AI 评价总结及促销推广楼层
+block_upgrade = switch, true, tag=屏蔽强制更新, desc=拦截京东 App 强制更新与版本升级弹窗接口
+
+[Rule]
+# --- local ---
+# 禁用 api.m.jd.com QUIC（UDP 443），严禁写 PROTOCOL,TCP 以免在 Clash 中断网
+AND, ((DOMAIN, api.m.jd.com), (PROTOCOL, QUIC)), REJECT
+
+# --- from: fmz200 ---
+# 阻断京东官方 HTTPDNS，防止流量绕过系统 DNS 与 MITM
+DOMAIN, dns.jd.com, REJECT
+IP-CIDR, 101.124.19.122/32, REJECT, no-resolve
+IP-CIDR6, 2402:db40:5100:1011::5/128, REJECT, no-resolve
+# 纯广告与遥测埋点域名（保留 wqs.jd.com 与 kepler 避免影响微信京东与外链跳转）
+DOMAIN-SUFFIX, jzt.jd.com, REJECT
+DOMAIN-SUFFIX, img-x.jd.com, REJECT
+DOMAIN-SUFFIX, du.jd.com, REJECT
+DOMAIN-SUFFIX, c-nfa.jd.com, REJECT
+DOMAIN-SUFFIX, cm.jd.com, REJECT
+DOMAIN-SUFFIX, jddebug.com, REJECT
+DOMAIN-SUFFIX, bdsp.x.jd.com, REJECT
+DOMAIN-SUFFIX, ad.3.cn, REJECT
+
+# --- from: zirawell ---
+DOMAIN, bdsp-x.jd.com, REJECT
+DOMAIN, dsp-x.jd.com, REJECT
+DOMAIN, im-x.jd.com, REJECT
+DOMAIN, mars.jd.com, REJECT
+DOMAIN, xlog.jd.com, REJECT
+DOMAIN, mllog.jd.com, REJECT
+DOMAIN, perf.m.jd.com, REJECT
+DOMAIN, second-floor-pro.pf.jd.com, REJECT
+
+[Rewrite]
+# --- from: ccyykk666 ---
+# 规避 wareBusiness 的 zstd/共享字典压缩，确保响应可被正常解析
+request if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=wareBusiness(?:&|$)/i then request.header.set("Accept-Encoding", "gzip, deflate, br") | request.header.del("Available-Dictionary")
+# 通过 App 基础配置关闭私有二进制长连与客户端 HTTPDNS
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=basicConfig(?:&|$)/i then response.json.replace(["data.JDMessage.socketmonitor.isSocketEstablishedAhead", "data.JDMessage.socketmonitor.isSocketReport", "data.JDHttpToolKit.httpdns.httpdns"], [0, 0, 0])
+# 开屏广告、全局弹窗、空购物车推荐与基础推荐流
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=start(?:&|$)/i then response.json.jq("if type == \"object\" then (if (.images | type) == \"array\" then .images = [] else . end | if has(\"showTimesDaily\") then .showTimesDaily = 0 else . end) else . end")
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getBubbleInfo(?:&|$)/i && ${home_clean} == true then response.json.jq("if type == \"object\" and (.result | type) == \"array\" then .result |= map(select(type != \"object\" or (.position != \"find\" and ((.extraMap | type) != \"object\" or .extraMap.tab != \"Promotion\")))) | if (.result | length) == 0 then .islandConfig = false else . end else . end")
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=cart(?:&|$)/i then response.json.delete(["cartLocationMap.loc_emptyCartFloor2", "emptyCartRecommendFloor"])
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=uniformRecommend6(?:&|$)/i then response.body.mock("json", `{"code":"0","tabId":-1,"wareInfoList":[],"adIds":"","waterFlow":"0","isPreload":0}`, 200)
+request if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:cartCouponRecommendGoods|intelligentRecommendSku|stationPullService)(?:&|$)/i then reject_dict(200)
+request if ${home_clean} == true && ${request.header['x-referer-page']} == "JDMainPageViewController" && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=searchBoxWord(?:&|$)/i then reject_dict(200)
+response if ${home_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryPagePopWindow(?:&|$)/i then response.json.jq("if type == \"object\" and (.stayWindowModule | type) == \"object\" and (.stayWindowModule.floor | type) == \"object\" and (.stayWindowModule.floor.boardParams | type) == \"object\" and .stayWindowModule.floor.boardParams.ubbLocId == \"totitapop\" then del(.stayWindowModule) else . end")
+# 首页、订单、商品与个人中心细粒度 JSON 净化
+response if ${home_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getTabHomeInfo(?:&|$)/i then response.json.delete(["result.iconInfo", "result.roofTop"])
+response if ${order_ads} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=newPurchaseWareCheck(?:&|$)/i then response.json.delete("purchaseOrder") | response.json.replace("hitOrderHighPriceNewStyle", 0)
+response if ${order_ads} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getGiftBuyEntryInfo(?:&|$)/i then response.json.replace(["newMyOrder", "data.newMyOrder"], [false, false])
+response if ${order_ads} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryListAsyncInfo(?:&|$)/i then response.json.jq("if type == \"object\" and (.data | type) == \"object\" then .data.guide = {} else . end")
+response if ${order_ads} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=obtainBffGrowingInfo(?:&|$)/i then response.json.jq("if type == \"object\" and (.data | type) == \"object\" and (.data.floorList | type) == \"array\" then .data.floorList = [] else . end")
+response if ${product_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=querySmallVideoWindow(?:&|$)/i then response.json.jq("if type == \"object\" and (.result | type) == \"object\" and (.result.contents | type) == \"array\" then .result.contents = [] else . end")
+response if ${product_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=asyncWare(?:&|$)/i then response.json.jq("if type == \"object\" and (.mergePatches | type) == \"array\" then del(.mergePatches[] | select(type == \"object\" and .patch == \"commonBaseInfo.data\" and (.data | type) == \"object\") | .data.liveInfo) else . end")
+response if ${profile_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=personalCenter(?:&|$)/i then response.json.delete("data.operationBanner")
+response if ${profile_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=personInfoAsync(?:&|$)/i then response.json.jq("if type == \"object\" and (.data | type) == \"object\" and (.data.motionDataList | type) == \"array\" then .data.motionDataList |= map(select(type != \"object\" or .refId != \"actionTNFloor\" or (.functionId != \"dianpuguanzhu_1\" and .targetFunctionId != \"dianpuguanzhu\"))) else . end")
+response if ${profile_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=queryCircleInfo(?:&|$)/i then response.json.jq("if type == \"object\" then (if (.wareInfoList | type) == \"array\" then .wareInfoList = [] else . end | if has(\"hasNextPage\") then .hasNextPage = false else . end | if has(\"hasNext\") then .hasNext = false else . end) else . end")
+
+# --- from: fmz200 ---
+request if ${product_clean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getWidgetV1052(?:&|$)/i then reject_dict(200)
+
+# --- from: zirawell ---
+request if ${block_upgrade} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:openUpgrade|api\/appPublishUpgrade)(?:\?|$)/i then reject_dict(200)
+
+[Script]
+# --- from: ccyykk666-script ---
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:clickRecommend|deliverLayer|myOrderInfo|myjdSetBusiness|newUserAllOrderList|orderTrackBusiness|personinfoBusiness|queryEvaluateFloors|queryFloorDetailInfo|readCustomSurfaceList|uniformRecommend|wareBusiness|welcomeHome|xview2Config)(?:&|$)/i && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/jd/main.js", {${home_clean}, ${clean_bottom_tabs}, ${order_ads}, ${profile_clean}, ${product_clean}}) with tag="京东综合净化", timeout=20, requires_body=true
+
+[MITM]
+hostname = api.m.jd.com

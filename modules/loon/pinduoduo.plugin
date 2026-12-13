@@ -1,0 +1,133 @@
+#!name=拼多多综合净化
+#!desc=移除拼多多开屏广告、全局弹窗、底栏多多视频/会场/直播入口、首页横幅热词、个人中心推广、聊天/订单/物流/商品详情推荐流，以及评价页与扫码取件页商品瀑布流；默认保留首页金刚区图标、顶部文字频道与首页商品流，均提供独立开关可按需隐藏。
+#!author=Akegarasu (composed from Kelee, RuCu6, ZenmoFeiShi, ishowshu, zirawell, fmz200)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/pinduoduo.png
+#!date=2026-12-13
+#!tag=去广告
+
+# =========================================================
+# @id: pinduoduo
+# @origin: composed
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/PinDuoDuo_remove_ads.lpx | author=ZenmoFeiShi,可莉 | role=2026 细粒度推荐流拦截、HTTPDNS/QUIC 降级与订单/物流/个人中心净化
+# @upstream[kelee-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/PinDuoDuo_remove_ads/kelee_PinDuoDuo_remove_ads.js | author=可莉 | role=取件页本地 GIF 容器与 __NEXT_DATA__ 数据裁剪参考（已彻底剔除第三方远程 JS 注入）
+# @upstream[rucu6]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/rucu6/pinduoduo.lpx | author=RuCu6,ZenmoFeiShi,可莉 | role=开屏、全局弹窗、取件码推广、先用后付推荐、首页瀑布流与评价/取件页入口
+# @upstream[rucu6-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/pinduoduo/rucu6_pinduoduo.js | author=RuCu6 | role=首页 top_skin 与评价页/取件页纯本地 CSS 净化核心
+# @upstream[zenmofeishi]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/Pinduoduo.lpx | author=怎么肥事 | role=homepage/hub/refresh 路由与 titan-mt 阻断参考
+# @upstream[zenmofeishi-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/Pinduoduo/ZenmoFeiShi_Pinduoduo.js | author=怎么肥事 | role=底栏链接 pageOf(link) 去 query 精准匹配参考
+# @upstream[ishowshu]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ishowshu/pdd-rewrite.lpx | author=树先生 | role=关注页热门推荐与红点提示接口补充
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/pdd.lpx | author=zirawell | role=升级弹窗、快团团/直播推广与 yangkeduo 埋点域名补充
+# @upstream[fmz200]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/Pinduoduo.lpx | author=fmz200 | role=多多买菜红包推荐列表接口补充
+# @fetched-at: 2026-12-13
+# @audited-at: 2026-12-13
+# @local-patches: 直接拒绝重度混淆的 fmz200/pdd_guoyuan；彻底剔除 Kelee 取件页脚本中将官方 Next.js 静态包替换为第三方远程脚本的安全隐患；剔除 zirawell 封锁 m.pinduoduo.net 与 ishowshu/ZenmoFeiShi 93 条硬编码 IP 及易导致红点无法清除的 clear_tab_red_dot 拦截；保留 order_detail_group 元数据仅删 goods_list；收紧 IPv4 HTTPDNS 路径边界并为 JQ 补齐类型守卫；统一提供 9 项 [Argument] 开关且默认保留首页金刚区图标/顶部文字频道/首页商品流
+# =========================================================
+
+[Argument]
+# --- local ---
+block_popups = switch, true, tag=移除开屏与全局弹窗, desc=拦截开屏广告、全局活动弹窗、更新弹窗与拉新横幅
+clean_bottom_tabs = switch, true, tag=精简底部标签栏, desc=移除多多视频、大促会场、直播等入口，仅保留首页/聊天/个人中心
+clean_home_ads = switch, true, tag=精简首页横幅与热词, desc=移除首页横幅、活动皮肤、搜索热词、广告模块与频道促销角标
+hide_home_icons = switch, false, tag=隐藏首页金刚区图标, desc=隐藏首页顶部金刚区图标（含百亿补贴、多多买菜等入口）
+hide_home_top_tabs = switch, false, tag=隐藏首页顶部频道栏, desc=清空首页顶部分类频道（女装/百货/数码等）；关闭时保留纯文字频道
+hide_home_feed = switch, false, tag=屏蔽首页推荐瀑布流, desc=拦截首页推荐瀑布流接口（alexa/cells/hub），使首页极简仅留搜索框
+clean_personal = switch, true, tag=精简个人中心, desc=移除省钱月卡、推广横幅、多多果园/砍价图标与顶部推广项
+clean_recommend = switch, true, tag=移除聊天订单与详情推荐, desc=移除商品详情底栏/直播浮窗、搜索扩展、聊天/订单/物流/先用后付推荐
+clean_web_pages = switch, true, tag=净化评价页与取件页, desc=纯本地 CSS 与数据裁剪隐藏评价页和扫码取件页商品瀑布流及动图
+
+[Rule]
+# --- from: kelee ---
+# 阻断拼多多明文 IPv4/IPv6 HTTPDNS 与 QUIC，避免流量绕过 MITM
+AND, ((URL-REGEX, "^http:\/\/((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\/d(?:\d)?(?:\?|$)"), (USER-AGENT, "*com.xunmeng.pinduoduo*")), REJECT
+AND, ((URL-REGEX, "^http:\/\/\[[0-9a-fA-F:]+\]\/d(\d)?\?"), (USER-AGENT, "*com.xunmeng.pinduoduo*")), REJECT
+AND, ((DOMAIN, api.pinduoduo.com), (PROTOCOL, QUIC)), REJECT
+
+# --- local ---
+AND, ((DOMAIN, api.yangkeduo.com), (PROTOCOL, QUIC)), REJECT
+
+# --- from: kelee ---
+# 阻断拼多多长连接通道（Titan）与广告/遥测域名（保留 m.pinduoduo.net 以支持取件与评价页净化）
+DOMAIN, titan.pinduoduo.com, REJECT
+DOMAIN, xg.pinduoduo.com, REJECT
+DOMAIN, cd-1.pddpic.com, REJECT
+DOMAIN, cdl-1.pddpic.com, REJECT
+DOMAIN, cdl-p2.pddpic.com, REJECT
+DOMAIN, ta.pinduoduo.com, REJECT
+DOMAIN, ta-a.pinduoduo.com, REJECT
+DOMAIN, th.pinduoduo.com, REJECT
+DOMAIN, th-a.pinduoduo.com, REJECT
+DOMAIN, th-b.pinduoduo.com, REJECT
+DOMAIN, meta.pinduoduo.com, REJECT
+
+# --- from: zenmofeishi ---
+DOMAIN, titan-mt.pinduoduo.com, REJECT
+
+# --- from: zirawell ---
+DOMAIN, ta.yangkeduo.com, REJECT
+DOMAIN, th.yangkeduo.com, REJECT
+DOMAIN, meta.yangkeduo.com, REJECT
+
+[Rewrite]
+# --- from: rucu6 ---
+# 开屏与全局弹窗
+request if ${url} ~= /^https:\/\/api\.(?:pinduoduo|yangkeduo)\.com\/api\/cappuccino\/splash(?:\?|$)/i && ${block_popups} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/flow\/hungary\/window\/global(?:\/|$|\?)/i && ${block_popups} == true then reject_dict(200)
+# 可选：屏蔽首页推荐瀑布流（默认关闭）
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/alexa\/cells\/hub(?:\/|$|\?)/i && ${hide_home_feed} == true then reject_dict(200)
+# 先用后付、取件码与推荐流补充
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/dunkirk\/subaru\/goods_list_v2(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/express\/post\/landing_page\/ad\/recommend_goods_list\/pickup_identity_code(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/xrec\/goods_rec\/pay_after_use_v2(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+
+# --- from: kelee ---
+# 全局弹窗与拉新
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/aquarius\/hungary\/global\/(?:homepage|app_popup)(?:\?|$)/i && ${block_popups} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/growth\/nagato\/app\/index\/gather(?:\?|$)/i && ${block_popups} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/dunkirk\/liveactivity\/push\/create\/url\/report(?:\?|$)/i && ${block_popups} == true then reject_dict(200)
+# 搜索热词
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/search_hotquery(?:\?|$)/i && ${clean_home_ads} == true then reject_dict(200)
+# 聊天、订单、物流、个人中心与商品详情推荐流（精准分接口拦截，保留 order_detail_group 仅删商品列表）
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/alexa\/goods\/back_up(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/aristotle\/unrated_order_for_unreceived_tab(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/aristotle\/query_order_list_tabs_element(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/brand-olay\/goods_detail\/bybt_guide(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/buffon\/nasus\/recommend(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/caterham\/v2\/query\/goods_detail_with_tags(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/caterham\/v3\/query\/(?:order_express_group|new_chat_group|personal|my_order_group|likes|push_express)(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/engels\/reviews\/require\/append(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/engels\/wait\/receive\/review(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/manufacturer\/cross\/shortcut\/list(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/phantom\/gbdbpdv\/extra(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/zaire_biz\/chat\/resource\/get_list_data(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+# 响应 JSON 精简（个人中心、搜索、商品详情、订单与物流）
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/philo\/personal\/hub(?:\?|$)/i && ${clean_personal} == true then response.json.delete(["monthly_card_entrance", "personal_banner", "personal_center_style_v2_vo", "icon_set.icons", "icon_set.top_personal_icons", "title_bar_items"])
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/search(?:\?|$)/i && ${clean_recommend} == true then response.json.delete("expansion")
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/oak\/integration\/render(?:\?|$)/i && ${clean_recommend} == true then response.json.delete(["bottom_section_list", "ui.bottom_section", "ui.live_section.float_info"])
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/caterham\/v3\/query\/order_detail_group(?:\?|$)/i && ${clean_recommend} == true then response.json.delete(["data.goods_list", "goods_list"])
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/order\//i && ${clean_recommend} == true then response.json.delete(["marketing_banner_vo", "shipping.banner_above_recommend"])
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/aristotle\/order_list_v4(?:\?|$)/i && ${clean_recommend} == true then response.json.jq("if type == \"object\" and (.orders | type) == \"array\" then .orders |= map(if type == \"object\" and (.order_buttons | type) == \"array\" then .order_buttons |= map(if type == \"object\" then del(.order_growth_tip) else . end) else . end) else . end")
+
+# --- from: ishowshu ---
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/social\/mall\/follow\/hot\/recommend(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+
+# --- from: zirawell ---
+request if ${url} ~= /^https:\/\/mobile\.yangkeduo\.com\/layer\/app_upgrade_popup(?:\?|$)/i && ${block_popups} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/ktt_gateway\/activity\/feeds\/personal_home_page\//i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/barrow\/query(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/pdd_live_moore_main_lego(?:\/|\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.yangkeduo\.com\/api\/ant\/entry\/navigate(?:\?|$)/i && ${clean_recommend} == true then reject_dict(200)
+
+# --- from: fmz200 ---
+response if ${url} ~= /^https:\/\/mobile\.yangkeduo\.com\/proxy\/api\/api\/express\/post\/waybill\/red_packet\/goods_list(?:\?|$)/i && ${clean_recommend} == true then response.json.jq("if type == \"object\" and (.list | type) == \"array\" then .list = [] else . end")
+
+[Script]
+# --- from: rucu6-script ---
+# 首页底栏、横幅皮肤、金刚区图标与顶部频道栏按开关精简（兼容 /hub 与 /hub/refresh）
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(?:\/refresh)?(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/pinduoduo/main.js", {${clean_bottom_tabs}, ${clean_home_ads}, ${hide_home_icons}, ${hide_home_top_tabs}}) with tag="拼多多首页与底栏净化", requires_body=true, timeout=15
+# 评价结果页纯本地 CSS 净化
+response if ${url} ~= /^https:\/\/m\.pinduoduo\.net\/comment_result\.html(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/pinduoduo/main.js") with tag="拼多多评价页净化", requires_body=true, timeout=15, enable=${clean_web_pages}
+# 多多买菜扫码取件页纯本地 CSS + __NEXT_DATA__ 裁剪（零第三方脚本注入）
+response if ${url} ~= /^https:\/\/m\.pinduoduo\.net\/mdkd\/package(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/pinduoduo/main.js") with tag="拼多多取件页净化", requires_body=true, timeout=15, enable=${clean_web_pages}
+
+[MITM]
+hostname = api.pinduoduo.com, api.yangkeduo.com, m.pinduoduo.net, mobile.yangkeduo.com
