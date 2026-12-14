@@ -1,9 +1,9 @@
 #!name=知乎综合净化
-#!desc=禁用 HTTPDNS 与 QUIC 绕过，移除开屏/信息流/热榜/回答页/搜索页/直答及网页专栏广告，支持盐选付费过滤、圈子隐藏、回答相关推荐清理、我的页面精简与外链安全直跳（仅 9 个精确子域名 MITM，默认保留 mqtt 消息推送）。
+#!desc=彻底禁用 HTTPDNS/TARS/QUIC 绕过与遥测上报，移除开屏/推荐横幅/信息流(含SDUI)/热榜/回答页/搜索页/看山直答及网页专栏广告，支持盐选付费过滤、圈子隐藏、回答相关推荐清理、我的页面精简与外链安全直跳（仅 9 个精确子域名 MITM，默认保留 mqtt 消息推送）。
 #!author=Akegarasu (composed from Kelee, RuCu6, blackmatrix7, fmz200, zirawell)
 #!homepage=https://github.com/Akegarasu/anzu-rewrites
 #!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/zhihu.png
-#!date=2026-12-12
+#!date=2026-12-14
 #!tag=去广告
 
 # =========================================================
@@ -16,8 +16,8 @@
 # @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/zhihu.lpx | author=zirawell | role=品牌静态广告、精选评论广告与AppView推荐拦截补充
 # @upstream[zirawell-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/zirawell/zhihu/zirawell_zhihu.js | author=zirawell | role=/api/cloud/config/all旧路径兼容参考
 # @fetched-at: 2026-12-12
-# @audited-at: 2026-12-12
-# @local-patches: 剔除混淆源ddgksf2013、泛域名*.zhihu.com、USER-AGENT AVOS*及mqtt.zhihu.com拦截；消解Kelee与RuCu6同URL冲突并兼容ComponentCard与common_card；修复上游JS 7处运行期bug；外链改用JS安全解码保留HTTPS直跳；全项接入[Argument]开关
+# @audited-at: 2026-12-14
+# @local-patches: 剔除混淆源ddgksf2013、泛域名*.zhihu.com、USER-AGENT AVOS*及mqtt.zhihu.com拦截；基于11.19.0实测抓包封堵httpdns.zhihu.com、IPv6 HTTPDNS(240c:409f:1000::4:0:a5)、tarsMixAb/tars_conf/tars_mqtt与纯遥测域(apm/datahub/duga/zhihu-web-analytics)；补齐推荐流SDUI dataV1广告过滤与多余弹窗/看山营销卡清理；修复next-render?type=answer误杀导致回答页无法下翻及third_business误删评论的bug；外链改用JS安全解码保留HTTPS直跳；全项接入[Argument]开关
 # =========================================================
 
 [Argument]
@@ -33,6 +33,13 @@ direct_link = switch, true, tag=外链安全直跳, desc=自动跳过 link.zhihu
 # --- local ---
 # 禁用 QUIC 防止 HTTPS 流量绕过解密（默认不拦截 mqtt.zhihu.com，保留私信与消息推送）
 AND, ((PROTOCOL, QUIC), (DOMAIN-SUFFIX, zhihu.com)), REJECT
+# 11.19.0 实测补全：新版 HTTPDNS 域名/IPv6 与纯遥测/性能追踪域名
+DOMAIN, httpdns.zhihu.com, REJECT
+IP-CIDR6, 240c:409f:1000::4:0:a5/128, REJECT, no-resolve
+DOMAIN, apm.zhihu.com, REJECT
+DOMAIN, datahub.zhihu.com, REJECT
+DOMAIN, duga.zhihu.com, REJECT
+DOMAIN, zhihu-web-analytics.zhihu.com, REJECT
 
 # --- from: rucu6 ---
 DOMAIN, appcloud.zhihu.com, REJECT
@@ -79,9 +86,21 @@ request if ${url} ~= /^https:\/\/zhuanlan\.zhihu\.com\/api\/articles\/\d+\/recom
 request if ${url} ~= /^https:\/\/api\.zhihu\.com\/\w+\/\d+\/comments\/featured-comment-ad/i then reject_dict(200)
 request if ${url} ~= /^https:\/\/zhstatic\.zhihu\.com\/brand-ad/i then reject(200)
 
+# --- local ---
+# 11.19.0 实测补全：冗余追踪上报、全站增长/赞赏/活动弹窗、加号面板推广与看山营销卡片
+request if ${url} ~= /^https:\/\/www\.zhihu\.com\/sc-profiler-zhapp(?:\?|$)/i then reject(204)
+request if ${url} ~= /^https:\/\/api\.zhihu\.com\/metrics\/report(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.zhihu\.com\/event-center\/recommend\/window(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.zhihu\.com\/content-promotion\/super-coupon\/remind(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.zhihu\.com\/slytherin\/(?:cmcc\/activities|scene\/coupon_countdown)(?:\?|$)/i then reject_dict(200)
+response if ${url} ~= /^https:\/\/api\.zhihu\.com\/slytherin\/plus_panel_v2(?:\?|$)/i then response.json.delete("promotion")
+response if ${url} ~= /^https:\/\/api\.zhihu\.com\/guide_center\/strategy(?:\?|$)/i then response.body.mock("json", "{\"code\":200,\"data\":{\"strategy_data\":[]}}", 200)
+response if ${url} ~= /^https:\/\/zhida\.zhihu\.com\/ai_kanshan\/buddy\/home\/v2\/resolve(?:\?|$)/i then response.json.jq("if (.display.components | type) == \"array\" then .display.components |= map(select(.type != \"business_card\")) else . end | if (.opening_context.components | type) == \"array\" then .opening_context.components |= map(select(.type != \"business_card\")) else . end")
+response if ${url} ~= /^https:\/\/zhida\.zhihu\.com\/ai_kanshan\/buddy\/conf(?:\?|$)/i then response.json.jq("if (.item | type) == \"array\" then .item |= map(select(.type != \"link\" or ((.url // \"\") | contains(\"zmall\") | not))) else . end")
+
 # --- from: kelee ---
 # 搜索页净化（受 clean_search 开关控制）
-request if ${url} ~= /^https:\/\/api\.zhihu\.com\/search\/(?:hot_search|preset_words)/i && ${clean_search} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.zhihu\.com\/search\/(?:hot_search|preset_words(?:_report)?)(?:\?|$)/i && ${clean_search} == true then reject_dict(200)
 request if ${url} ~= /^https:\/\/api\.zhihu\.com\/search\/related_queries\/question\/\d+(?:\?|$)/i && ${clean_search} == true then reject_dict(200)
 request if ${url} ~= /^https:\/\/www\.zhihu\.com\/api\/v\d+\/search\/(?:clicked_recommendation\?|related_queries\/(?:article|answer)\/\d+)/i && ${clean_search} == true then reject_dict(200)
 response if ${url} ~= /^https:\/\/api\.zhihu\.com\/search\/recommend_query\/v\d+\?/i && ${clean_search} == true then response.json.jq("if (.recommend_queries.queries | type) == \"array\" then .recommend_queries.queries |= map(select(.type == \"normal\")) else . end")
@@ -97,6 +116,7 @@ response if ${url} ~= /^https:\/\/api\.zhihu\.com\/comment_v\d+\/(?:articles|ans
 
 # 我的页面精简与会员卡片清理（受 clean_mine 开关控制）
 request if ${url} ~= /^https:\/\/api\.zhihu\.com\/me\/guides/i && ${clean_mine} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.zhihu\.com\/people\/homepage_mine_icon(?:\?|$)/i && ${clean_mine} == true then reject_dict(200)
 request if ${url} ~= /^https:\/\/api\.zhihu\.com\/people\/homepage_entry_v\d+/i && ${clean_mine} == true then reject_dict(200)
 request if ${url} ~= /^https:\/\/www\.zhihu\.com\/api\/v\d+\/members\/homepage_card(?:\?|$)/i && ${clean_mine} == true then reject_dict(200)
 request if ${url} ~= /^https:\/\/api\.zhihu\.com\/kvip\/right\/my_card\?/i && ${clean_mine} == true then reject_dict(200)
@@ -110,19 +130,19 @@ response if ${url} ~= /^https:\/\/api\.zhihu\.com\/people\/self(?:\?|$)/i && ${c
 request if ${url} ~= /^https:\/\/link\.zhihu\.com\/\?(?:[^#]*&)?target=/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${direct_link}}) with enable=${direct_link}, tag="知乎外链安全直跳", requires_body=false, timeout=10
 
 # --- from: rucu6 ---
-# 云端配置清理（合并 Kelee 17项 HTTPDNS/QUIC 键剥离与 RuCu6 灰度/背景图清理）
-response if ${url} ~= /^https:\/\/m-cloud\.zhihu\.com\/api\/cloud\/(?:zhihu\/)?config\/all\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎云端配置与HTTPDNS清理", requires_body=true, timeout=20
-response if ${url} ~= /^https:\/\/appcloud2\.zhihu\.com\/v\d+\/config/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎本地DNS与灰度配置清理", requires_body=true, timeout=20
+# 云端配置清理（合并 Kelee + 11.19.0 实测 HTTPDNS/QUIC/TARS 键剥离与 RuCu6 灰度/背景图清理）
+response if ${url} ~= /^https:\/\/m-cloud\.zhihu\.com\/api\/cloud\/(?:zhihu\/)?config\/all\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎云端配置与HTTPDNS清理", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/appcloud2\.zhihu\.com\/v\d+\/config/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎本地DNS与灰度配置清理", requires_body=true, timeout=20
 
-# 首页一级/二级标签与推荐、热榜、关注信息流（兼容 ComponentCard 与 common_card）
-response if ${url} ~= /^https:\/\/api\.zhihu\.com\/(?:root\/tab|feed\/render\/tab\/config\?)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎首页标签精简", requires_body=true, timeout=20
-response if ${url} ~= /^https:\/\/api\.zhihu\.com\/(?:moments_v3|topstory\/hot-lists\/total|topstory\/recommend|v2\/topstory\/hot-lists\/everyone-seeing)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎信息流与热榜净化", requires_body=true, timeout=20
+# 首页一级/二级标签与推荐、热榜、关注信息流（兼容 ComponentCard、SDUI dataV1 与 common_card）
+response if ${url} ~= /^https:\/\/api\.zhihu\.com\/(?:root\/tab|feed\/render\/tab\/config\?)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎首页标签精简", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/api\.zhihu\.com\/(?:moments_v3|topstory\/hot-lists\/total|topstory\/recommend|v2\/topstory\/hot-lists\/everyone-seeing)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎信息流与热榜净化", requires_body=true, timeout=20
 
 # 问题列表、下一回答流与回答/文章/想法详情页净化
-response if ${url} ~= /^https:\/\/api\.zhihu\.com\/questions\/\d+(?:\/answers|\/feeds|\?include=)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎问题回答列表净化", requires_body=true, timeout=20
-response if ${url} ~= /^https:\/\/api\.zhihu\.com\/next-(?:bff|data|render)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎下一个回答净化", requires_body=true, timeout=20
-response if ${url} ~= /^https:\/\/(?:api|page-info)\.zhihu\.com\/(?:answers|articles|pins)\/v\d+\/\d+/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎回答详情页净化", requires_body=true, timeout=20
-response if ${url} ~= /^https:\/\/www\.zhihu\.com\/api\/v\d+\/(?:articles|answers)\/\d+\/recommendations?\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${direct_link}}) with tag="知乎网页版详情推荐净化", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/api\.zhihu\.com\/questions\/\d+(?:\/answers|\/feeds|\?include=)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎问题回答列表净化", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/api\.zhihu\.com\/next-(?:bff|data|render)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎下一个回答净化", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/(?:api|page-info)\.zhihu\.com\/(?:answers|articles|pins)\/v\d+\/\d+/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎回答详情页净化", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/www\.zhihu\.com\/api\/v\d+\/(?:articles|answers)\/\d+\/recommendations?\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/zhihu/main.js", {${block_paid}, ${clean_ring}, ${clean_related}, ${clean_search}, ${direct_link}}) with tag="知乎网页版详情推荐净化", requires_body=true, timeout=20
 
 [MITM]
 hostname = api.zhihu.com, appcloud2.zhihu.com, link.zhihu.com, m-cloud.zhihu.com, page-info.zhihu.com, www.zhihu.com, zhida.zhihu.com, zhstatic.zhihu.com, zhuanlan.zhihu.com

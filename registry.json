@@ -245,10 +245,11 @@
           "fetched_at": "2026-12-12",
           "upstream_sha256": "f35efe4a539e1c69709ceffdcd220afc7563faa943b369ebd52238cb387f29e2",
           "patches": [
-            "合并 Kelee 17 项 HTTPDNS/QUIC/TARS 键剥离、ComponentCard/common_card 双版本首页兼容与回答内嵌 card/ring_info/float_search_word 清理",
+            "合并 Kelee 2026 新版逻辑并结合知乎 11.19.0 实测抓包补齐 tarsMixAb/tars_conf/tars_mqtt/tars_cloud_async/tars_new_url/net_tars_config/net_delay_config 与 appcloud2 的 ZHSwitchHTTPDNSFunction_switchHTTPDNSNew/cronet/launchad 清理",
+            "新增推荐流 SDUI dataV1 数组广告（feed_advert/adjson/盐选）过滤，与 ComponentCard/common_card 双版本并行兼容",
+            "修复 next-render?type=answer 返回 {} 导致回答页卡在首条无法下翻的 bug，以及整删 third_business 误伤正文下方预览评论（third_business.comment）的 bug，并将回答内嵌卡片清理收窄至专栏/打赏/商业推广卡片",
             "修复上游运行期 bug（空 body 缺 return、gray_modeenable 拼写错误、无效 delete obj、market_card 未定义变量 item、按近似数值精准还原大整数视频 ID 防错位、/api/cloud/config/all 路径兼容、非数组 data.ad_info、收窄 ad 类型词边界与 null 防误杀）",
-            "新增 link.zhihu.com 外链安全解码直跳（decodeURIComponent、保留 HTTPS、截断 fragment、防自跳与非 http/https 协议/CRLF 校验）",
-            "全面接入 Loon [Argument] 对象传参开关（block_paid/clean_ring/clean_related/direct_link）"
+            "新增 link.zhihu.com 外链安全解码直跳（decodeURIComponent、保留 HTTPS、截断 fragment、防自跳与非 http/https 协议/CRLF 校验），并全面接入 Loon [Argument] 对象传参开关（block_paid/clean_ring/clean_related/clean_search/direct_link）"
           ]
         },
         {
@@ -264,13 +265,14 @@
       "patches": [
         "直接排除含 516 个 _0x 混淆标识符的 ddgksf2013/zhihu.ads 与失效 gist/泛匹配规则的 ddgksf2013/Zhihu.Adblock",
         "剔除宽泛的 *.zhihu.com 通配符 MITM，收敛为 9 个与规则一一对应的精确子域名",
-        "剔除跨 App 易误杀的 USER-AGENT AVOS* 与可能影响私信/通知推送的 mqtt.zhihu.com 拦截",
-        "修正 Kelee 正则 (?:\\.zhihu)?\\.com 过宽与 categoryId=1%7D 边界，并消解 Kelee 与 RuCu6 在 config/all、topstory/recommend、root/tab、next-render、answers/v2 等接口的规则碰撞",
+        "剔除跨 App 易误杀的 USER-AGENT AVOS* 与可能影响私信/通知推送的 mqtt.zhihu.com 拦截（同时剥离 tars_mqtt 防止走 MQTT 刷新 TARS 绕过）",
+        "基于知乎 11.19.0 实测抓包补全 httpdns.zhihu.com、IPv6 HTTPDNS(240c:409f:1000::4:0:a5/128) 与纯遥测域(apm/datahub/duga/zhihu-web-analytics) 拦截，新增 sc-profiler-zhapp/metrics/report/guide_center/strategy/event-center/super-coupon/slytherin/plus_panel_v2 与看山营销卡清理",
+        "修正 Kelee 正则 (?:\\.zhihu)?\\.com 过宽与 categoryId=1%7D 边界，移除 Kelee 对 next-render?type=answer 的全量拒答以免阻断回答页下翻，并消解多源规则碰撞",
         "提供 6 项 [Argument] 可视化开关（盐选付费、圈子、回答相关推荐、我的页面、搜索页推荐、外链安全直跳），全部默认开启"
       ],
       "audit": {
         "status": "passed_with_patches",
-        "audited_at": "2026-12-12",
+        "audited_at": "2026-12-14",
         "mitm_hosts": [
           "api.zhihu.com",
           "appcloud2.zhihu.com",

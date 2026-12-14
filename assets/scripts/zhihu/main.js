@@ -2,8 +2,8 @@
 // @from-upstream: rucu6-script
 // @upstream-url: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/zhihu/rucu6_zhihu.js
 // @upstream-sha256: f35efe4a539e1c69709ceffdcd220afc7563faa943b369ebd52238cb387f29e2
-// @audited-at: 2026-12-12
-// @local-patches: 1) 合并 Kelee 2026 新版逻辑（17项 HTTPDNS/QUIC 键清理、ComponentCard 与 common_card 双版本兼容、回答内嵌 card/ring_info/float_search_word 清理）；2) 修复上游运行期 bug（空 body 缺 return、gray_modeenable 拼写错误、无效 delete obj、market_card 未定义 item、按近似数值精准还原大整数视频 ID 防错位、/api/cloud/config/all 兼容、非数组 data.ad_info、收窄 ad 类型匹配与 null 防误杀）；3) 新增 link.zhihu.com 外链安全解码直跳（保留 HTTPS、截断 fragment、防自跳与协议校验）；4) 全面接入 Loon [Argument] 对象传参开关。
+// @audited-at: 2026-12-14
+// @local-patches: 1) 合并 Kelee 2026 新版逻辑（HTTPDNS/QUIC 键清理、ComponentCard 与 common_card 双版本兼容、回答内嵌推广卡片/ring_info/float_search_word 清理）；2) 结合 11.19.0 实测抓包补齐 tarsMixAb/tars_conf/tars_mqtt/net_delay_config、appcloud2 的 ZHSwitchHTTPDNSFunction_switchHTTPDNSNew/cronet 与推荐流 SDUI dataV1 feed_advert 过滤；3) 修复 next-render?type=answer 返回 {} 导致无法下翻下一回答与整删 third_business 误伤预览评论的 bug；4) 修复上游多处运行期 bug 并新增 link.zhihu.com 外链安全解码直跳；5) 全面接入 Loon [Argument] 对象传参开关（含 clean_search）。
 
 'use strict';
 
@@ -66,6 +66,13 @@
     'networkExprimentList',
     'tars_ab_list',
     'zaSetExtraRequestHeader',
+    'tarsMixAb',
+    'tars_conf',
+    'tars_mqtt',
+    'tars_cloud_async',
+    'tars_new_url',
+    'net_tars_config',
+    'net_delay_config',
   ]);
 
   let result = false;
@@ -93,7 +100,7 @@
   } else if (url.includes('/next-data')) {
     result = cleanNextData(obj);
   } else if (url.includes('/next-render')) {
-    result = cleanNextRender(obj, url);
+    result = cleanNextRender(obj);
   } else if (/\/(?:answers|articles|pins)\/v\d+\/\d+/i.test(url)) {
     result = cleanDetailContent(obj);
   } else if (/\/api\/v\d+\/(?:answers|articles)\/\d+\/recommendations?/i.test(url)) {
@@ -135,6 +142,7 @@
       blockPaid: toBool(raw.block_paid, true),
       cleanRing: toBool(raw.clean_ring, true),
       cleanRelated: toBool(raw.clean_related, true),
+      cleanSearch: toBool(raw.clean_search, true),
       directLink: toBool(raw.direct_link, true),
     };
   }
@@ -200,6 +208,8 @@
       if (item.configKey === 'feed_gray_theme' || item.configKey === 'feed_top_res') {
         pushTo2090(item.configValue);
         item.status = false;
+      } else if (config.cleanSearch && (item.configKey === 'search_preset_word_add_carousel' || item.configKey === 'search_bar_config')) {
+        continue;
       }
       kept.push(item);
     }
@@ -239,8 +249,24 @@
       cfg.zhcnh_thread_sync.LocalDNSSetHostWhiteList = [];
       cfg.zhcnh_thread_sync.isOpenLocalDNS = '0';
       cfg.zhcnh_thread_sync.ZHBackUpIP_Switch_Open = '0';
+      cfg.zhcnh_thread_sync.ZHSwitchHTTPDNSFunction_switchHTTPDNS = '0';
+      cfg.zhcnh_thread_sync.ZHHttpDnsStartupItem_PreResolveHostsSample = '0';
+      cfg.zhcnh_thread_sync.ZHHTTPDNSIPDetector_startDetect_detectorqueue = '0';
       cfg.zhcnh_thread_sync.dns_ip_detector_operation_lock = '1';
       cfg.zhcnh_thread_sync.ZHHTTPSessionManager_setupZHHTTPHeaderField = '1';
+      delete cfg.zhcnh_thread_sync.ZHSwitchHTTPDNSFunction_switchHTTPDNSNew;
+      delete cfg.zhcnh_thread_sync.ZHHTTPDNSFetcher_Get_IP_URL;
+    }
+
+    delete cfg.cronet;
+    cfg.HTTPDNS_SWITCH = 0;
+    cfg.HTTP_DNS_HOSTS = [];
+    cfg.launchad = 0;
+    cfg.adpreloa = 0;
+
+    if (config.cleanSearch) {
+      cfg.isHomeShowSearchQuery = false;
+      cfg.search_is_forbid_request_hot_search = true;
     }
 
     cfg.zvideo_max_number = 1;
@@ -300,8 +326,33 @@
     return map;
   }
 
+  function cleanTopstoryDataV1(dataObj) {
+    if (!Array.isArray(dataObj.dataV1) || !dataObj.dataV1.length) return false;
+    dataObj.dataV1 = dataObj.dataV1.filter((item) => {
+      if (!item || typeof item !== 'object') return false;
+      if (item.type === 'feed_advert' || item.adjson || item.ad) return false;
+      if (isAdType(item.type)) return false;
+      if (typeof item.type === 'string' && item.type.includes('aggregation_card')) return false;
+      const uc = item.unify_content;
+      if (uc && typeof uc === 'object') {
+        if (uc.ad_info || uc.adjson || uc.promotion_extra) return false;
+        if (config.blockPaid) {
+          const badge = uc.author && uc.author.badge_text;
+          const label = uc.label_text || uc.source_text;
+          if ((typeof badge === 'string' && badge.includes('盐选')) || (typeof label === 'string' && label.includes('盐选'))) {
+            return false;
+          }
+          if (isPaidType(uc.business_type) || isPaidType(uc.content_type)) return false;
+        }
+      }
+      return true;
+    });
+    return true;
+  }
+
   function cleanTopstoryRecommend(dataObj, bodyText) {
-    if (!Array.isArray(dataObj.data) || !dataObj.data.length) return false;
+    const cleanedV1 = cleanTopstoryDataV1(dataObj);
+    if (!Array.isArray(dataObj.data) || !dataObj.data.length) return cleanedV1;
 
     const isComponentCardMode = dataObj.data.some((i) => i && i.type === 'ComponentCard');
     if (isComponentCardMode) {
@@ -436,10 +487,7 @@
     return true;
   }
 
-  function cleanNextRender(dataObj, reqUrl) {
-    if (config.cleanRelated && /[?&]type=answer(?:&|$)/i.test(reqUrl)) {
-      return {};
-    }
+  function cleanNextRender(dataObj) {
     if (!Array.isArray(dataObj.data) || !dataObj.data.length) return false;
     dataObj.data = dataObj.data.filter((i) => {
       if (!i) return false;
@@ -454,17 +502,39 @@
     return true;
   }
 
+  function isPromoDetailCard(segment) {
+    if (!segment || segment.type !== 'card') return false;
+    const card = segment.card;
+    const cardType = card && typeof card.card_type === 'string' ? card.card_type.toLowerCase() : '';
+    if (!cardType) return true;
+    return (
+      cardType === 'free_column_card' ||
+      cardType === 'reward_tail_truncate' ||
+      /(?:^|[_-])(?:ad|ads|advert|commercial|mcn|goods|ecom|product|ring|vip|paid|reward|column|recommend|activity)(?:$|[_-])/i.test(cardType)
+    );
+  }
+
   function cleanDetailContent(dataObj) {
     delete dataObj.float_search_word;
     delete dataObj.interaction_bar_plugins;
 
-    if (config.cleanRelated) {
-      delete dataObj.third_business;
-      if (dataObj.structured_content && Array.isArray(dataObj.structured_content.segments)) {
-        dataObj.structured_content.segments = dataObj.structured_content.segments.filter((s) => !s || s.type !== 'card');
+    const tb = dataObj.third_business;
+    if (tb && typeof tb === 'object') {
+      delete tb.ad;
+      delete tb.ad_info;
+      delete tb.commercial;
+      if (config.cleanRelated) {
+        delete tb.related_queries;
+        delete tb.topic;
+        delete tb.ring;
+        delete tb.recommend;
+      } else if (config.cleanRing) {
+        delete tb.ring;
       }
-    } else if (config.cleanRing && dataObj.third_business && typeof dataObj.third_business === 'object') {
-      delete dataObj.third_business.ring;
+    }
+
+    if (config.cleanRelated && dataObj.structured_content && Array.isArray(dataObj.structured_content.segments)) {
+      dataObj.structured_content.segments = dataObj.structured_content.segments.filter((s) => !isPromoDetailCard(s));
     }
 
     if (config.cleanRing) {
