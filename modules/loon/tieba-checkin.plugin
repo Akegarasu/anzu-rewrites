@@ -3,7 +3,7 @@
 #!author=Akegarasu (adapted from ClydeTime, zirawell)
 #!homepage=https://github.com/Akegarasu/anzu-rewrites
 #!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/tieba.png
-#!date=2026-12-12
+#!date=2026-12-14
 #!tag=签到
 
 # =========================================================
@@ -11,9 +11,14 @@
 # @origin: upstream
 # @upstream[zirawell-tieba]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/tieba.lpx | author=zirawell,ClydeTime | role=贴吧 Cookie 抓取与每日签到参考
 # @fetched-at: 2026-12-12
-# @audited-at: 2026-12-12
-# @local-patches: 剥离8KB Env()垫片；修复上游全局请求体竞态、kw未URL编码与重复发包卡死超时bug；新增capture_cookie按需抓取开关、cron_exp自定义表达式与notify_mode通知模式
+# @audited-at: 2026-12-14
+# @local-patches: 剥离8KB Env()垫片；修复上游全局请求体竞态、kw未URL编码与重复发包卡死超时bug；新增capture_cookie按需抓取开关、cron_exp自定义表达式与notify_mode通知模式；补齐[General] force-http-engine-hosts防止明文HTTP 80端口绕过Cookie抓取
 # =========================================================
+
+[General]
+# --- local ---
+# 贴吧客户端部分接口默认走明文 HTTP 80 端口，需显式加入 HTTP 引擎以确保按需抓 Cookie 可命中
+force-http-engine-hosts = c.tieba.baidu.com, tiebac.baidu.com
 
 [Argument]
 # --- local ---

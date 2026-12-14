@@ -3,7 +3,7 @@
 #!author=Akegarasu (composed from app2smile, Kelee, ZenmoFeiShi, fmz200)
 #!homepage=https://github.com/Akegarasu/anzu-rewrites
 #!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/tieba.png
-#!date=2026-12-12
+#!date=2026-12-14
 #!tag=去广告
 
 # =========================================================
@@ -15,9 +15,15 @@
 # @upstream[zenmofeishi]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/TB.lpx | author=怎么肥事 | role=afd/mobads广告域名、livefeed横幅、ai_chatroom_guide与聊天订阅推广清理
 # @upstream[fmz200]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/BaiduTieba.lpx | author=fmz200 | role=getSplashAd/commonbatch/frs/threadlist匹配路径参考
 # @fetched-at: 2026-12-12
-# @audited-at: 2026-12-12
-# @local-patches: 剔除含eval的zirawell旧protobuf.js与泛域名*tieba*.baidu.com；修复Kelee字符串"false"真值导致视频帖开关失效的bug；补齐lcs_strategy关长连接与8项广告SDK禁用；补齐frs/threadlist与c.tieba路径；移除全部9处报错弹窗；全项接入[Argument]布尔开关
+# @audited-at: 2026-12-14
+# @local-patches: 剔除含eval的zirawell旧protobuf.js与泛域名*tieba*.baidu.com；补齐[General] force-http-engine-hosts解决Clash明文HTTP 80端口绕过；基于贴吧22.15.5.0实测补齐pb/firstPage、整条移除asyncCsj/csjAPI/asyncAfd广告App、补齐new_index_tab_info/new_top_level_navi/ios_use_httpdnssdk/wl_config广告缓存策略及als/HTTPDNS域名与adLog/activateTask拦截；修复视频帖开关真值bug并移除报错弹窗
 # =========================================================
+
+[General]
+# --- local ---
+# 贴吧核心接口（c/s/sync、开屏、信息流、贴内页等）默认走明文 HTTP 80 端口；
+# Clash 中 ^https?: 或主机名分组正则不会自动加入 HTTP 引擎，必须显式声明
+force-http-engine-hosts = c.tieba.baidu.com, tieba.baidu.com, tiebac.baidu.com
 
 [Argument]
 # --- local ---
@@ -37,8 +43,15 @@ AND, ((PROTOCOL, QUIC), (DOMAIN, c.tieba.baidu.com)), REJECT
 DOMAIN, afd.baidu.com, REJECT
 DOMAIN, mobads.baidu.com, REJECT
 
+# --- local ---
+# 百度广告与客户端埋点日志域（经实测抓包确认仅用于 /clog/clog、/elog/plog 及 afd 上报）
+DOMAIN, als.baidu.com, REJECT
+# 拦截百度 HTTPDNS 域名与直连 IP，防止绕过代理与 MITM
+DOMAIN, httpdns.baidu.com, REJECT
+DOMAIN, httpsdns.baidu.com, REJECT
+DOMAIN, httpdns.baidubce.com, REJECT
+
 # --- from: kelee ---
-# 拦截百度 HTTPDNS IP 防止绕过代理与 MITM
 IP-CIDR, 180.76.76.200/32, REJECT, no-resolve
 
 [Rewrite]
@@ -55,14 +68,20 @@ request if ${url} ~= /^https?:\/\/tiebac\.baidu\.com\/c\/u\/chat\/getChatSubscri
 request if ${url} ~= /^https?:\/\/tieba(?:c)?\.baidu\.com\/c\/f\/search\/discover(?:\?|$)/i && ${clean_search} == true then reject_dict(200)
 response if ${url} ~= /^https?:\/\/tieba\.baidu\.com\/mo\/q\/search\/startPage\?/i && ${clean_search} == true then response.body.mock("json", "{\"no\":0,\"error\":\"success\"}", 200)
 
+# --- local ---
+# 拦截广告曝光/点击日志与信息流激励广告弹窗任务（nadcorevendor://vendor/ad/reward）
+request if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/c\/s\/adLog(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/c\/s\/adNewLog(?:\?|$)/i then reject(200)
+request if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/c\/s\/activateTask(?:\?|$)/i then reject_dict(200)
+
 [Script]
 # --- from: app2smile-json ---
 # 核心配置、开屏/看图广告、页面精简与非 Protobuf JSON 兜底
-response if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/(?:c\/(?:s\/sync|f\/ad\/getSplashAd|f\/pb\/picpage|u\/user\/profile|f\/sidebar\/home|f\/frs\/frsBottom|f\/forum\/forumGuide)(?:\?|$)|livefeed\/feed(?:\?|$)|tiebaads\/commonbatch\?|c\/f\/(?:frs\/(?:page|threadlist|generalTabList)|pb\/page|excellent\/personalized)$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba/json.js", {${clean_tabs}, ${clean_profile}, ${clean_search}}) with tag="贴吧JSON配置与界面净化", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/(?:c\/(?:s\/sync|f\/ad\/getSplashAd|f\/pb\/picpage|u\/user\/profile|f\/sidebar\/home|f\/frs\/frsBottom|f\/forum\/forumGuide)(?:\?|$)|livefeed\/feed(?:\?|$)|tiebaads\/commonbatch\?|c\/f\/(?:frs\/(?:page|threadlist|generalTabList)|pb\/(?:page|firstPage)|excellent\/personalized)$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba/json.js", {${clean_tabs}, ${clean_profile}, ${clean_search}}) with tag="贴吧JSON配置与界面净化", requires_body=true, timeout=20
 
 # --- from: kelee ---
-# 信息流、吧内列表、贴内页与 FeedAd Protobuf 二进制去广告
-response if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/c\/(?:b\/ad\/adBid|f\/(?:excellent\/personalized|frs\/(?:page|threadlist|generalTabList)|ad\/getFeedAd|pb\/page))\?cmd=\d+/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba/proto.js", {${block_video}}) with tag="贴吧ProtoBuf去广告", requires_body=true, binary_body_mode=true, timeout=20
+# 信息流、吧内列表、贴内页（含 pb/firstPage）与 FeedAd/AdBid Protobuf 二进制去广告
+response if ${url} ~= /^https?:\/\/(?:tieba(?:c)?|c\.tieba)\.baidu\.com\/c\/(?:b\/ad\/adBid|f\/(?:excellent\/personalized|frs\/(?:page|threadlist|generalTabList)|ad\/getFeedAd|pb\/(?:page|firstPage)))\?cmd=\d+/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/tieba/proto.js", {${block_video}}) with tag="贴吧ProtoBuf去广告", requires_body=true, binary_body_mode=true, timeout=20
 
 [MITM]
 hostname = c.tieba.baidu.com, tieba.baidu.com, tiebac.baidu.com

@@ -363,7 +363,8 @@
           "patches": [
             "保留经审计的 text-decoder 与 @protobuf-ts 2.10.0 编解码器及 34 个贴吧消息定义（零 eval、零网络请求、零混淆）",
             "修复 Kelee 字符串 \"false\" 真值导致视频帖开关失效的 bug，改用原生布尔参数 block_video",
-            "移除 $notification.post 报错弹窗，并增加 Uint8Array 校验与异常兜底"
+            "移除 $notification.post 报错弹窗，并增加 Uint8Array 校验与异常兜底",
+            "基于贴吧 22.15.5.0 实测：为 App 补充 business_type(f33)/card_type(f39)，彻底清空 getFeedAd/adBid 并整条移除 BannerList.app 中的 asyncCsj/csjAPI/asyncAfd 广告项；新增 pb/firstPage(cmd=309751) 支持并扩展 PbListDataRes.post_list(f7) 清理 outerItem 与 novelRecomCard"
           ]
         },
         {
@@ -376,7 +377,7 @@
           "patches": [
             "移除全部 8 处 $notification.post 报错弹窗，改为静默日志",
             "合并 Kelee 2026 c/s/sync 48 项广告键清理、user/profile、sidebar/home、frsBottom、forumGuide 与 ZenmoFeiShi livefeed/ai_chatroom_guide 清理",
-            "保留 app2smile 防绕过核心（lcs_strategy.conn_conf 关闭长连接 Socket + 8 项广告 SDK 初始化禁用），兼容字符串 error_code 与大小写路径，并接入 clean_tabs/clean_profile/clean_search 开关"
+            "保留 app2smile 防绕过核心并基于贴吧 22.15.5.0 实测补齐 new_index_tab_info/new_top_level_navi、ios_use_httpdnssdk/splash_ad_gdt_switch 等开关、wl_config 全套广告缓存策略与密度清零、profile.namoaixud 及 sidebar.aiapps/度小满钱包清理，接入 clean_tabs/clean_profile/clean_search 开关"
           ]
         },
         {
@@ -391,13 +392,14 @@
       ],
       "patches": [
         "排除含 eval(\"require\") 的 zirawell 旧 protobuf.js 产物与宽泛 MITM *tieba*.baidu.com，仅保留 3 个精确域名",
+        "补齐 [General] force-http-engine-hosts = c.tieba.baidu.com, tieba.baidu.com, tiebac.baidu.com，解决贴吧明文 HTTP 80 端口接口因 ^https?: 正则未入 Clash HTTP 引擎而完全失效的问题",
+        "基于贴吧 22.15.5.0 实测补齐 pb/firstPage 匹配、als.baidu.com 与百度 HTTPDNS 域名（httpdns/httpsdns.baidu.com、httpdns.baidubce.com）及 c/s/adLog、c/s/adNewLog、c/s/activateTask 拦截",
         "补齐 Kelee 漏掉的 frs/threadlist、getSplashAd、tiebaads/commonbatch、pb/picpage、c.tieba 路径及 lcs_strategy/广告 SDK 禁用",
-        "统一提供 4 个 Loon [Argument] 布尔开关（block_video 默认关闭，clean_tabs/clean_profile/clean_search 默认开启）",
-        "拦截 afd.baidu.com、mobads.baidu.com、百度 HTTPDNS 180.76.76.200/32 及贴吧域名 QUIC"
+        "统一提供 4 个 Loon [Argument] 布尔开关（block_video 默认关闭，clean_tabs/clean_profile/clean_search 默认开启）"
       ],
       "audit": {
         "status": "passed_with_patches",
-        "audited_at": "2026-12-12",
+        "audited_at": "2026-12-14",
         "mitm_hosts": [
           "c.tieba.baidu.com",
           "tieba.baidu.com",
@@ -454,11 +456,12 @@
       ],
       "patches": [
         "拆分为独立签到模块，与去广告模块零规则重叠",
-        "新增 capture_cookie（默认关闭，按需开启抓取后关闭）、enable_cron、cron_exp 与 notify_mode 四个 [Argument] 控件"
+        "新增 capture_cookie（默认关闭，按需开启抓取后关闭）、enable_cron、cron_exp 与 notify_mode 四个 [Argument] 控件",
+        "补齐 [General] force-http-engine-hosts = c.tieba.baidu.com, tiebac.baidu.com 防止明文 HTTP 80 端口绕过 Cookie 抓取"
       ],
       "audit": {
         "status": "passed_with_patches",
-        "audited_at": "2026-12-12",
+        "audited_at": "2026-12-14",
         "mitm_hosts": [
           "c.tieba.baidu.com",
           "tiebac.baidu.com"

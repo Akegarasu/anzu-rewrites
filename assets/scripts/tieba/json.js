@@ -2,8 +2,8 @@
 // @from-upstream: app2smile-json
 // @upstream-url: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/TB/app2smile_tieba-json.js
 // @upstream-sha256: 91040c0d5bf906357829d8df344a3bdce00b59e6c24f255e54a2ef7a46d04c69
-// @audited-at: 2026-12-12
-// @local-patches: 1) 移除全部 8 处 $notification.post 报错弹窗；2) 合并 Kelee 2026 c/s/sync 48项广告键清理、user/profile、sidebar/home、frsBottom、forumGuide 及 ZenmoFeiShi livefeed/ai_chatroom_guide 清理；3) 保留 app2smile 关键防绕过配置（lcs_strategy.conn_conf 关闭长连接 Socket + 8 项广告 SDK 初始化禁用）；4) 全面接入 Loon [Argument] 对象传参开关（clean_tabs/clean_profile/clean_search）。
+// @audited-at: 2026-12-14
+// @local-patches: 1) 移除全部 8 处 $notification.post 报错弹窗；2) 合并 Kelee 2026 c/s/sync 48项广告键清理、user/profile、sidebar/home、frsBottom、forumGuide 及 ZenmoFeiShi livefeed/ai_chatroom_guide 清理；3) 保留 app2smile 防绕过配置并结合贴吧 22.15.5.0 实测补齐 new_index_tab_info/new_top_level_navi、ios_use_httpdnssdk/splash_ad_gdt_switch 等开关、wl_config 全套广告缓存策略与频次清零、profile.namoaixud 及 sidebar.aiapps/度小满钱包清理；4) 全面接入 Loon [Argument] 对象传参开关（clean_tabs/clean_profile/clean_search）。
 
 'use strict';
 
@@ -75,16 +75,30 @@
     'user_growth_task_list',
     'cloud_control_data_info',
     'scheme_whitelist',
+    'close_ad_tips',
   ];
 
   const WL_DELETE_KEYS = [
+    'default_funad_cache_strategy',
+    'frs_funad_cache_strategy',
+    'homepage_funad_cache_strategy',
+    'pb_banner_asyncafd_cache_strategy',
+    'pb_banner_asynccsj_cache_strategy',
     'pb_banner_funad_cache_strategy',
     'pb_comment_asyncafd_cache_strategy',
+    'pb_comment_asynccsj_cache_strategy',
+    'pb_comment_funad_cache_strategy',
+    'floating_ad_by_afd_switch',
+    'ad_slide_guide',
+    'android_splash_video',
     'download_edge_float',
     'download_pause_retain_dialog_conf',
     'download_mobile_dialog_conf',
     'download_fake_progress_config_a',
     'download_fake_progress_config_b',
+    'download_install_tip_config',
+    'download_install_tip_content_config',
+    'wifi_auto_download_config',
   ];
 
   const AD_SDK_SWITCH_NAMES = new Set([
@@ -96,12 +110,25 @@
     'platform_ubix_init',
     'platform_hw_init',
     'ad_baichuan_open',
+    'ios_use_httpdnssdk',
+    'ios_video_http_dns_open',
+    'android_use_httpdnssdk_new',
+    'android_video_http_dns_open',
+    'splash_ad_csj_switch',
+    'splash_ad_gdt_switch',
+    'splash_ad_ks_switch',
+    'ad_Warcraft_open',
+    'ad_sale_spread_icon',
+    'ad_stlog_switch',
+    'ad_log_open',
+    'third_ad_download_log_switch',
   ]);
 
   const PROFILE_AD_KEYS = [
     'duxiaoman_entry',
     'duxiaoman',
     'namoaixud_entry',
+    'namoaixud',
     'ala_live_info',
     'recom_naws_list',
     'vip_banner',
@@ -116,7 +143,7 @@
     'banner',
   ];
 
-  const BLOCKED_GRID_TITLES = new Set(['游戏大厅', '预约管理', '领话费', '短故事']);
+  const BLOCKED_GRID_TITLES = new Set(['游戏大厅', '预约管理', '领话费', '短故事', '赏金任务']);
   const BLOCKED_ZONE_TYPES = new Set(['commerce', 'banner', 'game']);
 
   const lowerUrl = url.toLowerCase();
@@ -144,7 +171,7 @@
     modified = cleanFrsPageJson(body);
   } else if (lowerUrl.includes('c/f/frs/threadlist')) {
     modified = cleanThreadListJson(body);
-  } else if (lowerUrl.includes('c/f/pb/page')) {
+  } else if (lowerUrl.includes('c/f/pb/page') || lowerUrl.includes('c/f/pb/firstpage')) {
     modified = cleanPbPageJson(body);
   } else if (lowerUrl.includes('c/f/excellent/personalized')) {
     modified = cleanPersonalizedJson(body);
@@ -185,15 +212,15 @@
   // ==================== 核心同步配置（防绕过 + 去广告 + 导航精简） ====================
   function cleanSync(data) {
     // 1. 禁用贴吧长连接 Socket，避免帖子流绕过 HTTP/HTTPS MITM
-    if (data.lcs_strategy && typeof data.lcs_strategy === 'object' && data.lcs_strategy.conn_conf === '0') {
-      data.lcs_strategy.conn_conf = '1';
+    if (data.lcs_strategy && typeof data.lcs_strategy === 'object' && String(data.lcs_strategy.conn_conf) === '0') {
+      data.lcs_strategy.conn_conf = typeof data.lcs_strategy.conn_conf === 'number' ? 1 : '1';
     }
 
-    // 2. 禁止初始化第三方广告 SDK（穿山甲/广点通/快手/百青藤/Ubix/百川开屏等）
+    // 2. 禁止初始化第三方广告 SDK、开屏联盟开关及内置 HTTPDNS SDK
     if (data.config && Array.isArray(data.config.switch)) {
       for (const item of data.config.switch) {
-        if (item && AD_SDK_SWITCH_NAMES.has(item.name) && item.type !== '0') {
-          item.type = '0';
+        if (item && AD_SDK_SWITCH_NAMES.has(item.name) && String(item.type) !== '0') {
+          item.type = typeof item.type === 'number' ? 0 : '0';
         }
       }
     }
@@ -203,31 +230,51 @@
       if (Object.prototype.hasOwnProperty.call(data, k)) delete data[k];
     }
 
-    // 4. 压低信息流与评论区广告密度并移除下载假进度条弹窗
+    // 4. 压低信息流、贴内与评论区广告密度并移除广告缓存与下载假进度条弹窗
     if (data.wl_config && typeof data.wl_config === 'object') {
       for (const k of WL_DELETE_KEYS) delete data.wl_config[k];
       data.wl_config.home_ad_num = 0;
       data.wl_config.frs_ad_num = 0;
+      data.wl_config.pb_banner_ad_num = 0;
+      data.wl_config.pb_banner_together_request_num = 0;
       data.wl_config.pb_comment_ad_num = 0;
+      data.wl_config.pb_comment_together_request_num = 0;
+      data.wl_config.index_bear_sdk_switch = '0';
       data.wl_config.index_bear_density = 0;
       data.wl_config.frs_bear_density = 0;
+      data.wl_config.pb_comment_bear_density = 0;
+      data.wl_config.pb_comment_bear_max_size = 0;
+      data.wl_config.picpage_bear_density = 0;
+      data.wl_config.picpage_bear_max_size = 0;
+      data.wl_config.video_bear_density = 0;
       data.wl_config.index_bear_first_floor_max = 999999999;
       data.wl_config.index_bear_first_floor_min = 999999999;
+      data.wl_config.frs_bear_first_floor = 999999999;
+      data.wl_config.pb_comment_bear_first_floor = 999999999;
+      data.wl_config.picpage_bear_first_floor = 999999999;
+      data.wl_config.video_bear_first_floor = 999999999;
+      if (config.cleanProfile) {
+        delete data.wl_config.profile_game;
+      }
     }
 
-    // 5. 可选精简首页标签与顶部导航
+    // 5. 可选精简首页标签与顶部导航（兼容旧版 index_tab_info 与 22.15 新版 new_index_tab_info）
     if (config.cleanTabs) {
-      if (Array.isArray(data.index_tab_info)) {
-        data.index_tab_info = data.index_tab_info.filter((t) => t && t.tab_name === '推荐');
-      }
-      if (data.top_level_navi && typeof data.top_level_navi === 'object') {
-        const nextNavi = {};
-        for (const keep of ['推荐', '侧边栏', '关注']) {
-          if (Object.prototype.hasOwnProperty.call(data.top_level_navi, keep)) {
-            nextNavi[keep] = data.top_level_navi[keep];
-          }
+      for (const tabKey of ['index_tab_info', 'new_index_tab_info']) {
+        if (Array.isArray(data[tabKey])) {
+          data[tabKey] = data[tabKey].filter((t) => t && (t.tab_name === '推荐' || t.tab_code === 'recommend'));
         }
-        data.top_level_navi = nextNavi;
+      }
+      for (const naviKey of ['top_level_navi', 'new_top_level_navi']) {
+        if (data[naviKey] && typeof data[naviKey] === 'object') {
+          const nextNavi = {};
+          for (const keep of ['推荐', '侧边栏', '关注']) {
+            if (Object.prototype.hasOwnProperty.call(data[naviKey], keep)) {
+              nextNavi[keep] = data[naviKey][keep];
+            }
+          }
+          data[naviKey] = nextNavi;
+        }
       }
     }
 
@@ -296,11 +343,24 @@
   }
 
   function cleanSidebarHome(data) {
-    if (!config.cleanProfile) return false;
-    for (const k of ['game_center', 'tools', 'task_list', 'vip_banner']) {
-      delete data[k];
+    let changed = false;
+    if (data.tools && typeof data.tools === 'object') {
+      for (const listKey of ['yunying_tools_list', 'all_tools_list']) {
+        if (Array.isArray(data.tools[listKey])) {
+          const before = data.tools[listKey].length;
+          data.tools[listKey] = data.tools[listKey].filter((t) => t && t.title !== '度小满钱包');
+          if (data.tools[listKey].length !== before) changed = true;
+        }
+      }
     }
-    return true;
+    if (!config.cleanProfile) return changed;
+    for (const k of ['game_center', 'tools', 'task_list', 'vip_banner', 'aiapps']) {
+      if (Object.prototype.hasOwnProperty.call(data, k)) {
+        delete data[k];
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   function cleanFrsBottom(data) {

@@ -193,6 +193,7 @@ Clash 原生支持四种格式：Loon（`.plugin` / `.lpx`）、Surge / Shadowro
 - `[Panel]`：`名称 = title=..., content=..., style=good|info|alert|error, icon=..., icon-color=..., script-name=..., update-interval=秒`
 - `[Host]`：`域名 = IP[,IP]` / `别名` / `server:https://...` / `ip-mode:dual|ipv4-only|ipv6-only` / `domain-set:https://... = server:...` / `rule-set:https://... = server:...`（不支持 `script:`、`ssid:`、`ipv4/ipv6-preferred`）
 - `[General]`：部分生效（`skip-proxy`、`real-ip`/`always-real-ip`、`bypass-tun`/`tun-excluded-routes`、`include-tun`/`tun-included-routes`、`dns-server`、`doh/doq/doh3/encrypted-dns-server`、`force-http-engine-hosts`、`ipv6`、`ipv6-vif`、`always-raw-tcp-hosts/keywords`、`block-quic` 等）
+  - **明文 HTTP 80 端口关键注意（`ModuleRuleMapping.swift` & `ModuleInjection.swift`）**：`[MITM] hostname` 仅接管 `443` 端口；而自动识别明文 HTTP 域名（`plainHTTPHosts`）**只认 `^http:\/\/<字面量域名>`**。如果模块规则写的是 `^https?:\/\/...` 或带分组/交替的主机名正则（如 `(?:tieba(?:c)?|c\.tieba)\.baidu\.com`），Clash **不会**自动把 80 端口流量送入模块引擎——必须显式配置 `[General]` `force-http-engine-hosts = host1, host2`（Loon 模式下自动 `.merge`，无任何警告）。
 - **明确忽略的段**：`[Proxy]`、`[Proxy Group]`、`[Replica]`、`[Plugin]`
 
 ---
