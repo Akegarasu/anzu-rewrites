@@ -1,5 +1,5 @@
 #!name=微信净化与外链解锁
-#!desc=移除微信公众号文章广告、CPS 商品卡、底部相关阅读与大家都在搜，拦截微信内 WebView/WAP 广告（wapad）与遥测域；支持一键切换腾讯广告视频 CDN（拦截小程序/朋友圈视频广告素材，需看激励视频领奖时可切 DIRECT）及可选优量汇开关；内置外部链接限制页解锁（通知直达浏览器或支付宝，修复 iPad/macOS 静默丢通知）。仅解密 3 个精确域名，绝不触碰支付与 MMTLS 通信。
+#!desc=移除微信公众号文章广告、CPS 商品卡、底部相关阅读与大家都在搜，拦截微信内 WebView/WAP 广告（wapad）与遥测域；支持一键切换微信广告素材与视频 CDN（wxs.qq.com 全族，覆盖实测 wxsmw/wximg/wxa 及旧版 wxsnsdy/wxsmsdy，需看小程序激励视频领奖时可切 DIRECT）及可选优量汇开关；内置外部链接限制页解锁（通知直达浏览器或支付宝，修复 iPad/macOS 静默丢通知）。仅解密 3 个精确域名，绝不触碰支付与 MMTLS 通信。
 #!author=Akegarasu (composed from RuCu6, Kelee, zZPiglet, ddgksf2013, zirawell)
 #!homepage=https://github.com/Akegarasu/anzu-rewrites
 #!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/wechat.png
@@ -16,12 +16,17 @@
 # @upstream[zirawell-wxmp-gen]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/wechatAppletGeneral.lpx | author=zirawell | role=官方小程序视频广告 CDN（wxsmsdy）与 mp.weixin.qq.com/wapad 通用 WebView 广告拦截参考
 # @fetched-at: 2026-12-15
 # @audited-at: 2026-12-15
-# @local-patches: 拒绝含远程HTML脚本eval()的VirgilClyne/Fries.WeChat、劫持全微信与AS132203走代理的mist_wx_enh、以及MITM支付域payapp.weixin.qq.com/tenpay.com的规则；不拦截dns.weixin.qq.com.cn与dl.wechat.com以免引发加载卡顿；不采用过宽DOMAIN-SUFFIX wxs.qq.com而改为3个精确广告视频CDN并接入select策略开关以兼容激励视频；重写外链解锁脚本剥离80KB第三方库、修复iPad/macOS丢通知与"ture"拼写错误并加$httpClient域名白名单；仅MITM精确3域
+# @local-patches: 拒绝含远程HTML脚本eval()的VirgilClyne/Fries.WeChat、劫持全微信与AS132203走代理的mist_wx_enh、以及MITM支付域payapp.weixin.qq.com/tenpay.com的规则；实测验证dns.weixin.qq.com.cn走加密MMTLS不作拦截以免引发卡顿；基于实机抓包将旧3域CDN升级为DOMAIN-SUFFIX wxs.qq.com（覆盖实测wxsmw/wximg/wxa）+ wxsmsdy.video.qq.com + wxsnsad.tc.qq.com并接入select策略开关以兼容激励视频；为mp.weixin.qq.com补齐force-http-engine-hosts、无查询串POST兼容及tp/datareport/report拦截；重写外链解锁脚本剥离80KB第三方库、修复iPad/macOS丢通知与"ture"拼写错误并加$httpClient域名白名单；仅MITM精确3域
 # =========================================================
+
+[General]
+# --- local ---
+# 兼容微信内部分明文 http://mp.weixin.qq.com 请求进入 Clash HTTP 引擎
+force-http-engine-hosts = mp.weixin.qq.com
 
 [Argument]
 # --- local ---
-wx_video_ad = select, "REJECT", "DIRECT", tag=小程序与朋友圈视频广告CDN, desc=默认 REJECT 拦截腾讯广告视频与封面素材；需观看小程序激励视频领奖或公众号视频异常时可一键切为 DIRECT
+wx_video_ad = select, "REJECT", "DIRECT", tag=微信广告图片与视频CDN, desc=默认 REJECT 拦截 wxs.qq.com（wxsmw/wximg/wxa 等）与 wxsmsdy 广告素材，覆盖公众号/朋友圈/小程序广告视频与图片；需观看小程序激励视频领奖时可一键切为 DIRECT
 block_gdt_ads = select, "DIRECT", "REJECT", tag=腾讯优量汇(广点通)广告域, desc=默认 DIRECT 放行以避免误伤跨 App 激励视频；设为 REJECT 可拦截优量汇素材与上报
 clean_oa_recommend = switch, true, tag=隐藏公众号底部推荐阅读, desc=移除公众号文章底部的相关阅读与推荐瀑布流
 clean_oa_search = switch, true, tag=隐藏公众号大家都在搜, desc=移除公众号文章底部的相关搜索词条
@@ -36,11 +41,14 @@ AND, ((PROTOCOL, QUIC), (DOMAIN, mp.weixin.qq.com)), REJECT
 AND, ((PROTOCOL, QUIC), (DOMAIN, weixin110.qq.com)), REJECT
 AND, ((PROTOCOL, QUIC), (DOMAIN, security.wechat.com)), REJECT
 
+# --- from: kelee-oa ---
+# 微信广告平台全族 CDN（实机抓包确认公众号文末/朋友圈/小程序广告视频与图片均走 wxsmw/wximg/wxa.wxs.qq.com）
+DOMAIN-SUFFIX, wxs.qq.com, {wx_video_ad}
+
 # --- from: zirawell-wxmp-gen ---
-# 腾讯小程序/朋友圈视频与封面广告 CDN（通过 select 策略一键切换，避免锁死激励视频）
+# 兼容旧版腾讯小程序/朋友圈视频广告 CDN（通过 select 策略一键切换，避免锁死激励视频）
 DOMAIN, wxsmsdy.video.qq.com, {wx_video_ad}
-DOMAIN, wxsnsdy.wxs.qq.com, {wx_video_ad}
-DOMAIN, wxsnsdythumb.wxs.qq.com, {wx_video_ad}
+DOMAIN, wxsnsad.tc.qq.com, {wx_video_ad}
 
 # --- local ---
 # 腾讯优量汇/广点通（默认 DIRECT 不影响跨 App 激励视频，按需切 REJECT）
@@ -55,19 +63,23 @@ DOMAIN, cube.weixinbridge.com, REJECT
 
 [Rewrite]
 # --- from: kelee-oa ---
-# 微信公众号文章广告、CPS 返佣商品卡与 JS 监控
-request if ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/(?:cps_product_info|getappmsgad|jsmonitor)\?/i then reject_dict(200)
+# 微信公众号文章广告、CPS 返佣商品卡与 JS 监控（兼容无查询串 POST 与 http 回退）
+request if ${url} ~= /^https?:\/\/mp\.weixin\.qq\.com\/mp\/(?:cps_product_info|getappmsgad|jsmonitor)(?:\?|$)/i then reject_dict(200)
 # 微信公众号底部推荐阅读与相关搜索（独立开关可控）
-request if ${clean_oa_recommend} == true && ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/(?:masonryfeed|relatedarticle)\?/i then reject_dict(200)
-request if ${clean_oa_search} == true && ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/relatedsearchword/i then reject_dict(200)
+request if ${clean_oa_recommend} == true && ${url} ~= /^https?:\/\/mp\.weixin\.qq\.com\/mp\/(?:masonryfeed|relatedarticle)(?:\?|$)/i then reject_dict(200)
+request if ${clean_oa_search} == true && ${url} ~= /^https?:\/\/mp\.weixin\.qq\.com\/mp\/relatedsearchword/i then reject_dict(200)
 
 # --- from: zirawell ---
 # 公众号通用广告与搜索关键词上报
-request if ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/(?:ad_|advertisement|searchkeywordreport)/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/mp\.weixin\.qq\.com\/mp\/(?:ad_|advertisement|searchkeywordreport)/i then reject_dict(200)
+
+# --- local ---
+# 公众号前端数据埋点上报（实测抓包确认仅用于 /tp/datareport/report）
+request if ${url} ~= /^https?:\/\/mp\.weixin\.qq\.com\/tp\/datareport\/report(?:\?|$)/i then reject_dict(200)
 
 # --- from: zirawell-wxmp-gen ---
 # 微信内小程序/WebView 通用 WAP 广告（wapad）
-request if ${block_wapad} == true && ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/wapad\/(?:getaddata\?action=getad|reportaddata\?action=exposure_report)/i then reject(200)
+request if ${block_wapad} == true && ${url} ~= /^https?:\/\/mp\.weixin\.qq\.com\/wapad\/(?:getaddata\?action=getad|reportaddata\?action=exposure_report)/i then reject(200)
 
 [Script]
 # --- from: ddgksf-link ---

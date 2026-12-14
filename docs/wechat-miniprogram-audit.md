@@ -8,9 +8,9 @@
 
 ## 1. 协议层边界与实际去广机理
 
-1. **官方「流量主」原生广告（Banner / 原生模板 / 插屏 / 格子 / 激励视频控制面）**
-   - 走微信自研加密 **MMTLS** 私有协议（`short/long.weixin.qq.com`），任何 HTTP MITM 代理（Clash / Loon / Surge）均无法解密或篡改控制面 JSON。
-   - 网络层仅能拦截其媒体/素材 CDN（`wxsmsdy.video.qq.com`、`wxsnsdy.wxs.qq.com`、`wxsnsdythumb.wxs.qq.com` — 已纳入本仓 `wechat.plugin` 并提供 `REJECT`/`DIRECT` 一键切换，避免锁死激励视频领奖）及 WAP WebView 广告接口（`mp.weixin.qq.com/wapad/{getaddata,reportaddata}` — 亦已纳入 `wechat.plugin`）。
+1. **官方「流量主」原生广告（Banner / 原生模板 / 插屏 / 格子 / 激励视频控制面）与新版 `fasttmpl` 公众号广告**
+   - 走微信自研加密 **MMTLS** 私有协议（`short/long.weixin.qq.com` 及 `dns.weixin.qq.com.cn/mmtls/...`），任何 HTTP MITM 代理（Clash / Loon / Surge）均无法解密或篡改控制面元数据（2026-12-15 实机抓包已证实新版微信 `fasttmpl` 公众号文章正文及文末广告元数据同样不再走 `https://mp.weixin.qq.com/mp/getappmsgad`）。
+   - 网络层可彻底拦截其广告素材与 UI CDN（实机抓包确认 2026 年现网主要走 `wxsmw.wxs.qq.com`、`wximg.wxs.qq.com`、`wxa.wxs.qq.com`——已以 `DOMAIN-SUFFIX, wxs.qq.com` + `wxsmsdy.video.qq.com` + `wxsnsad.tc.qq.com` 纳入本仓 `wechat.plugin` 并提供 `REJECT`/`DIRECT` 一键切换，避免锁死激励视频领奖）及 WAP WebView 广告接口（`mp.weixin.qq.com/wapad/{getaddata,reportaddata}` — 亦已纳入 `wechat.plugin`）。
    - **切勿拦截或 MITM**：`servicewechat.com`（小程序运行时 Referer/源）、`wxapp.tc.qq.com`、`mp.weixin.qq.com/wxagame`（小游戏核心）。
    - **谨慎对待广点通/优量汇**（`mi.gdt.qq.com`、`v.gdt.qq.com`、`adsmind.gdtimg.com`）：属于全局跨 App SDK 域名，拦截会同时杀掉其他 App 的激励视频，建议交给用户全局去广规则，若纳入须默认 `DIRECT`。
 2. **第三方 SaaS 点单 / 问卷 / 支付后广告（最高性价比、最低误杀）**

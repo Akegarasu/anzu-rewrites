@@ -1882,8 +1882,9 @@
       ],
       "patches": [
         "直接拒绝含远程 HTML eval() 的 VirgilClyne/Fries.WeChat、劫持全微信与 AS132203 走代理的 mist_wx_enh、以及 MITM 支付域 payapp.weixin.qq.com/tenpay.com 的规则",
-        "不拦截 dns.weixin.qq.com.cn 与 dl.wechat.com 以免影响加载与热更新；不用过宽 DOMAIN-SUFFIX wxs.qq.com，改为 3 个精确广告视频 CDN 并提供 select 策略开关兼容激励视频",
-        "整合 mp.weixin.qq.com/wapad 通用网页/小程序广告与可选优量汇开关（默认 DIRECT），仅 MITM 精确 3 域"
+        "经实机抓包确认 dns.weixin.qq.com.cn/mmtls 为加密 MMTLS 记录，不拦截 dns.weixin.qq.com.cn 与 dl.wechat.com 以免影响冷启动与热更新",
+        "基于微信 iOS 8.0.51+ 实机抓包将旧 3 域广告 CDN 升级为 DOMAIN-SUFFIX wxs.qq.com（实测公众号文末/朋友圈/小程序广告视频与图片均走 wxsmw/wximg/wxa.wxs.qq.com）+ wxsmsdy.video.qq.com + wxsnsad.tc.qq.com，统一置于 select 策略开关下以兼容激励视频",
+        "为 mp.weixin.qq.com 补齐 [General] force-http-engine-hosts、(?:\\?|$) 无查询串 POST 兼容及 /tp/datareport/report 埋点拦截；整合 /wapad 通用网页/小程序广告与可选优量汇开关（默认 DIRECT），仅 MITM 精确 3 域"
       ],
       "audit": {
         "status": "passed_with_patches",
