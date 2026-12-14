@@ -1581,6 +1581,216 @@
         "allow_warnings": [],
         "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零 eval、零外部网络请求、零持久化存储、零通知弹窗；精确 4 域 MITM。"
       }
+    },
+    {
+      "id": "baidu-map",
+      "name": "百度地图基础去广告",
+      "family": "loon",
+      "path": "modules/loon/baidu-map.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/BaiduMap_remove_ads.lpx",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "确认 App Store 证书锁定限制、AFD 广告域名与官方图标来源",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "49522f58512a3d88da58eb4208793a12d1634c12a626d91d19514ac9aa627ded",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/BaiduMaps.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "百度地图纯广告与日志域名规则参考",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "a7678604eaba361e5422bcec399330044fedc549222fa1bcd680ebea9b9d4039",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/baidumap.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "百度地图域名规则交叉校对",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "f9319e496865da15d971810fb2fdb196b340c001c19e176ac7fa2fc0c9590691",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "icon",
+          "path": "assets/icons/baidu-map.png",
+          "from_upstream": "kelee",
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/BaiduMap.png",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "a85b23721edd488055828b16b24763c6bb5da66fd788d8d9db73a0c5787981b5",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "拒绝 fmz200/zirawell 含 eval(\"require\") 与 Function 代码生成的 80KB 旧版 protobuf.js 脚本，并剔除误混入的贴吧/搜索 bdstatic 规则及错误 IP 186.76.76.200",
+        "适配 iOS App Store 百度地图证书锁定（SSL Pinning）限制，不启用任何 MITM 且不拦截 httpdns.baidubce.com 与 180.76.76.200，仅拦截 afd.baidu.com、afdconf.baidu.com 与 lc.map.baidu.com 三条纯广告/日志域名确保原版不断网"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-15",
+        "mitm_hosts": [],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "纯域名规则版，零 MITM、零 JS 脚本、零第三方依赖；App Store 原版百度地图安全可用（注意：若与本仓 tieba.plugin 同时启用，后者全局拦截 httpdns.baidubce.com 与 180.76.76.200/32，可能影响百度地图加载）。"
+      }
+    },
+    {
+      "id": "amap",
+      "name": "高德地图纯净去广告",
+      "family": "loon",
+      "path": "modules/loon/amap.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Amap_remove_ads.lpx",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "2026 新版高德首页/搜索/打车/我的/消息与云控配置规则基座",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "add6bc087948ea30507b13e4156d58453406f39e7600db6cd4c4c43ac9c632db",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee-updatable",
+          "kind": "jq",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Amap_remove_ads/kelee_updatable.jq",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "aocs/updatable/1 内嵌 15 项 JSON 及 custom_consultdata 字段级精细化净化逻辑",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "dba0888e3e4491e282ce58e547e3a4125f6fd96057d0d5eaf878450fa40bd647",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee-poi-detail",
+          "kind": "jq",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Amap_remove_ads/kelee_search_poi_detail.jq",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "地点详情页 8 组平衡白名单与 regions/锚点同步裁剪架构",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "7def102b752835f8cbe63167b75dbe19997cb532f7e35d8283de4eeb5f2d4eb6",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/rucu6/amap.lpx",
+          "author": "RuCu6, kokoryh",
+          "homepage": "https://github.com/RuCu6",
+          "role": "AMDC 防绕过规则、路线规划/导航/打车/搜索原生拦截与脚本路由",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "558490c2ff78f2a001723c20f1ac79a45fb8ac0b3bd140fb2a546165fbf19133",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "rucu6-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/amap/rucu6_amap.js",
+          "author": "RuCu6, kokoryh",
+          "homepage": "https://github.com/RuCu6",
+          "role": "路线规划、导航插播语音广告、公交、酒店、附近与搜索建议核心脚本",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "90be0dca3a927df667c805470c31f75e2abd9a7d1c7903dd40e17ecb12c54004",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ishowshu-new",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ishowshu/amap-new.lpx",
+          "author": "树先生",
+          "homepage": "https://github.com/ishowshu/qx",
+          "role": "2026 实时开屏 splash_screen_rt、AI 导航推荐、公交/打车导流规则补充",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "5bafbcffb27baf75c218f068c304da0960f5f756e1835c27b8d26f56e14af177",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ishowshu-new-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ishowshu/amap-new/ishowshu_amap-new.js",
+          "author": "树先生",
+          "homepage": "https://github.com/ishowshu/qx",
+          "role": "2026 新版搜索列表 listResult、poiMapModule 去营销纹理与 tradeUnionPortal 酒店页净化",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "38e5772eb450d2f7eeb8d8f29011e470243367967fd01c907ec8178771f2f4ce",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/amap-App.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "纯广告与遥测日志域名规则参考",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "522bb87ce52fa654de2d96dd73f2b913c13ee69d468d37c3725af7edeb64b67a",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/amap/main.js",
+          "from_upstream": "rucu6-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/amap/rucu6_amap.js",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "90be0dca3a927df667c805470c31f75e2abd9a7d1c7903dd40e17ecb12c54004",
+          "patches": [
+            "包装为严格模式 IIFE 并加固 $request/$response 与 JSON 解析异常兜底，统一大小写无关路由与按需重序列化，修复 splash_screen 仅处理 creative[0] 的遗漏",
+            "整合 Kelee 2026 aocs/updatable/1 的 15 项内嵌 JSON 字段级净化与 custom_consultdata 顶层/内嵌双兼容（修复 jq 遇非 JSON 时 catch empty 误删字段的隐患）、poi/detail 8 组平衡白名单同步裁剪、nodefaasv3 我的页、scene/recommend 首页入口与搜索词（同步 regions/modules 白名单）、opc/tools/list、raise_list、af-search 与 middleLayer/sug（增加存在守卫防清空）",
+            "整合 ishowshu-new 2026 search/sp 独立块净化与 listResult（避免 list_data/district 与 modules 互斥跳过，保留 PoiCardUniversal 存在守卫）、poiMapModule 去营销纹理与 tradeUnionPortal 酒店页白名单过滤（避免局部刷新注入悬空模块引用）",
+            "在 aocs/updatable/1 与各对应端点完整接入 clean_home_tools、clean_profile、clean_taxi、clean_poi_detail 与 clean_route_navi 五项 [Argument] 开关"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/amap.png",
+          "from_upstream": "kelee",
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Amap.png",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "405fd0babe5c4ac0d827510d8a6c696be0f5c96fefd70a780bddf3717d1b6d38",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "直接拒绝含 379 处 _0x 混淆的 ddgksf2013/AmapAds 与混入无关域名（shouji.sougou.com/u51.me）的 fmz200/AutoNavi",
+        "规避 ishowshu 误拦 mps.amap.com/ws/mps/scene 导致足迹不显示地图数据的问题，不阻断 apiinit/page/icloud-amap",
+        "消解 Kelee 在 scene/recommend、updatable/1 与 poi/detail 上的同 URL 多重重写冲突以及 RuCu6 main-page 无锚点误匹配问题",
+        "摒弃 *.amap.com 通配符，收敛至 8 个精确业务子域 MITM，补齐全部 8 域 QUIC 阻断与 AMap* 专属 AMDC 阻断，校准导航/打车导流开关归属并统一单开关脚本为 with enable=${...} 风格，提供 6 项 [Argument] 独立开关（首页/我的/打车/详情页/路线导航默认开启，隐藏天气默认关闭）"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-15",
+        "mitm_hosts": [
+          "ai.amap.com",
+          "amap-aos-info-nogw.amap.com",
+          "center.amap.com",
+          "info.amap.com",
+          "m5-zb.amap.com",
+          "m5.amap.com",
+          "oss.amap.com",
+          "sns.amap.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零 eval、零外部网络请求、零持久化存储、零通知弹窗；精确 8 域 MITM。"
+      }
     }
   ]
 }

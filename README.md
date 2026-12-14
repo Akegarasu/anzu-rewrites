@@ -26,6 +26,8 @@
 | `jd` | 京东纯净去广告 | Loon (`.plugin`) | `composed`（多源整合） | [jd.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/jd.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fjd.plugin) |
 | `weibo` | 微博纯净去广告 | Loon (`.plugin`) | `composed`（多源整合） | [weibo.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/weibo.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fweibo.plugin) |
 | `weibo-lite` | 微博轻享版去广告 | Loon (`.plugin`) | `composed`（多源整合） | [weibo-lite.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/weibo-lite.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fweibo-lite.plugin) |
+| `baidu-map` | 百度地图基础去广告 | Loon (`.plugin`) | `composed`（纯域名安全版） | [baidu-map.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/baidu-map.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fbaidu-map.plugin) |
+| `amap` | 高德地图纯净去广告 | Loon (`.plugin`) | `composed`（多源整合） | [amap.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/amap.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Famap.plugin) |
 
 ## 目录结构
 

@@ -1,0 +1,25 @@
+#!name=百度地图基础去广告
+#!desc=针对 iOS App Store 原版百度地图的纯域名安全去广告模块：仅拦截 AFD 开屏/入口广告、广告配置与广告日志域名，不启用 MITM 也不拦截 HTTPDNS，规避 App Store 百度地图证书锁定（SSL Pinning）导致的转圈或断网问题。（注：若同时启用本仓库 tieba.plugin，后者全局拦截 httpdns.baidubce.com 与 180.76.76.200/32，可能影响 App Store 原版百度地图加载，请留意。）
+#!author=Akegarasu (composed from Kelee, fmz200, zirawell)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/baidu-map.png
+#!date=2026-12-15
+#!tag=去广告
+
+# =========================================================
+# @id: baidu-map
+# @origin: composed
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/BaiduMap_remove_ads.lpx | author=可莉 | role=确认 App Store 证书锁定限制、AFD 广告域名与官方图标来源
+# @upstream[fmz200]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/BaiduMaps.lpx | author=fmz200 | role=百度地图纯广告与日志域名规则参考
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/baidumap.lpx | author=zirawell | role=百度地图域名规则交叉校对
+# @fetched-at: 2026-12-15
+# @audited-at: 2026-12-15
+# @local-patches: 拒绝含 eval("require") 与 Function 代码生成的 80KB 旧版 protobuf.js 脚本；剔除误混入的贴吧/百度搜索 bdstatic 规则及 zirawell 错误 IP 186.76.76.200；适配 App Store 证书锁定限制，不启用 MITM 且不拦截 httpdns.baidubce.com/180.76.76.200 以免影响搜索与加载，仅保留 3 条验证无误杀的纯广告/日志域名规则
+# =========================================================
+
+[Rule]
+# --- from: fmz200 ---
+# 百度地图 AFD 开屏/入口广告、广告配置与广告日志域名（不启 MITM，不拦 HTTPDNS；注意与 tieba.plugin 同时启用时后者会全局拦截百度 HTTPDNS）
+DOMAIN, afd.baidu.com, REJECT
+DOMAIN, afdconf.baidu.com, REJECT
+DOMAIN, lc.map.baidu.com, REJECT

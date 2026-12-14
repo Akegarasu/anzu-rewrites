@@ -1,0 +1,114 @@
+#!name=高德地图纯净去广告
+#!desc=全面净化高德地图开屏广告、路线规划与导航插播语音广告、搜索热词与推荐、附近页、打车页及酒店聚合页广告；采用平衡白名单净化地点详情页（保留图集、评价与本店门票/房型/订座，移除团购货架/周边导流/房产中介/保险推广）；默认精简首页快捷入口、我的页面与打车金刚位，并保留左下角天气（均提供独立开关随时恢复）。收敛至 8 个精确业务域名 MITM，含高德专属 AMDC HTTPDNS 与 QUIC 阻断。
+#!author=Akegarasu (composed from Kelee, RuCu6, kokoryh, ishowshu, zirawell)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/amap.png
+#!date=2026-12-15
+#!tag=去广告
+
+# =========================================================
+# @id: amap
+# @origin: composed
+# @upstream[kelee]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Amap_remove_ads.lpx | author=可莉 | role=2026 新版高德首页/搜索/打车/我的/消息与云控配置规则基座
+# @upstream[kelee-updatable]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Amap_remove_ads/kelee_updatable.jq | author=可莉 | role=aocs/updatable/1 内嵌 15 项 JSON 及 custom_consultdata 字段级精细化净化逻辑
+# @upstream[kelee-poi-detail]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/Kelee/Amap_remove_ads/kelee_search_poi_detail.jq | author=可莉 | role=地点详情页 8 组平衡白名单与 regions/锚点同步裁剪架构
+# @upstream[rucu6]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/rucu6/amap.lpx | author=RuCu6,kokoryh | role=AMDC 防绕过规则、路线规划/导航/打车/搜索原生拦截与脚本路由
+# @upstream[rucu6-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/rucu6/amap/rucu6_amap.js | author=RuCu6,kokoryh | role=路线规划、导航插播语音广告、公交、酒店、附近与搜索建议核心脚本
+# @upstream[ishowshu-new]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ishowshu/amap-new.lpx | author=树先生 | role=2026 实时开屏 splash_screen_rt、AI 导航推荐、公交/打车导流规则补充
+# @upstream[ishowshu-new-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ishowshu/amap-new/ishowshu_amap-new.js | author=树先生 | role=2026 新版搜索列表 listResult、poiMapModule 去营销纹理与 tradeUnionPortal 酒店页净化
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/amap-App.lpx | author=zirawell | role=纯广告与遥测日志域名规则参考
+# @fetched-at: 2026-12-15
+# @audited-at: 2026-12-15
+# @local-patches: 拒绝含379处_0x混淆的ddgksf2013/AmapAds与混入无关域名的fmz200/AutoNavi；规避ishowshu误拦mps.amap.com/ws/mps/scene导致足迹地图空白的bug；消解Kelee在scene/recommend/updatable/poi/detail上的同URL多重规则冲突与RuCu6 main-page无锚点误匹配；将*.amap.com通配MITM收敛为8个精确子域并补齐全部8域QUIC与AMap*专属AMDC阻断；将全部JQ/JS整合为单脚本并完整接入6项[Argument]开关（统一大小写无关路由、按需重序列化、独立块清理与白名单防悬空）
+# =========================================================
+
+[Argument]
+# --- local ---
+clean_home_tools = switch, true, tag=精简首页快捷入口与底栏卡片, desc=首页仅保留核心出行快捷入口与常去地点/继续导航卡片，移除右上角动图、AI 推荐与搜索框填充词
+clean_profile = switch, true, tag=精简我的页面布局, desc=我的页面仅保留足迹与常用工具入口，移除钱包、勋章、成就与活动推广卡片
+clean_taxi = switch, true, tag=净化打车页与精简金刚位, desc=移除打车页皮肤、弹窗、权益横幅与周边导流，金刚位仅保留城际/顺风车/代驾/专车/包车
+clean_poi_detail = switch, true, tag=平衡净化地点详情页, desc=采用白名单移除团购货架、周边导流、房产中介、保险推广及详情页家/公司用户定位卡片，保留地点本体、图集、评价与本店门票/房型/订座
+clean_route_navi = switch, true, tag=净化路线规划与导航广告, desc=移除导航插播语音广告、路线规划横幅、公交打车推广、底部卡路里与导航结束推荐
+clean_weather = switch, false, tag=隐藏首页天气组件, desc=开启后拦截首页左下角天气接口（默认关闭以保留正常天气展示）
+
+[Rule]
+# --- local ---
+# 禁用全部 8 个 MITM 业务域 QUIC 防止流量绕过解密
+AND, ((PROTOCOL, QUIC), (DOMAIN, m5.amap.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, m5-zb.amap.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, info.amap.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, ai.amap.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, center.amap.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, sns.amap.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, amap-aos-info-nogw.amap.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, oss.amap.com)), REJECT
+# 仅对高德 UA 阻断明文 AMDC HTTPDNS（域名与裸 IP 双覆盖，不影响淘宝/支付宝等其他阿里系 App）
+AND, ((URL-REGEX, "^http:\/\/amdc\.m\.taobao\.com\/amdc\/mobileDispatch"), (USER-AGENT, "AMap*")), REJECT
+
+# --- from: rucu6 ---
+AND, ((URL-REGEX, "^http:\/\/.+\/amdc\/mobileDispatch"), (USER-AGENT, "AMap*")), REJECT
+
+# --- from: zirawell ---
+# 纯广告与遥测日志域名（保留 apiinit/page/icloud-amap/amap-aos-info-nogw 主域以免影响初始化与同步）
+DOMAIN, free-aos-cdn-image.amap.com, REJECT
+DOMAIN, optimus-ads.amap.com, REJECT
+DOMAIN, optimus-ads.amap.com.w.alikunlun.com, REJECT
+DOMAIN-SUFFIX, logs.amap.com, REJECT
+DOMAIN-SUFFIX, dualstack-logs.amap.com, REJECT
+
+[Rewrite]
+# --- from: kelee ---
+# 首页推广资源与 AI 推荐、热榜卡片、搜索运营推广、打车推广资源、顺风车横幅、附近推荐活动
+request if ${clean_home_tools} == true && ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/faas\/amap-navigation\/(?:main-page-assets|main-page-aiqs|main-page-location|usr-profile-fc\/homeV2)/i then reject_dict(200)
+request if ${clean_home_tools} == true && ${url} ~= /^https:\/\/ai\.amap\.com\/v1\/ai_rec\/home_qs/i then reject_dict(200)
+request if ${clean_route_navi} == true && ${url} ~= /^https:\/\/ai\.amap\.com\/v1\/ai_rec\/nav_start/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/info_bff\/rankingCard(?:\?|$)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/shield\/search_business\/process\/marketingOperationStructured\?/i then reject_dict(200)
+request if ${clean_taxi} == true && ${url} ~= /^https:\/\/m5-zb\.amap\.com\/ws\/promotion-web\/resource(?:\/home)?\?/i then reject_dict(200)
+response if ${clean_taxi} == true && ${url} ~= /^https:\/\/m5-zb\.amap\.com\/ws\/amap\/hitch\/passenger\/content_info\?/i then response.json.delete("data.lubanData.banner")
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/smartui\/near_recommend\?/i then response.json.delete("data.operation_activity")
+
+# --- from: rucu6 ---
+# 路线规划与导航结束推广、搜索热词/提示广告、首页消息与横幅、打车页弹窗/气泡/问卷、可选隐藏天气
+request if ${clean_route_navi} == true && ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/faas\/amap-navigation\/(?:card-service-(?:car-end|route-plan)|ridewalk-end-fc)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/(?:mapapi\/hint_text\/offline_data|message\/notice\/list|shield\/search\/new_hotword|shield\/search_poi\/tips_adv)/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/oss\.amap\.com\/ws\/banner\/lists\/\?/i then reject_dict(200)
+request if ${clean_home_tools} == true && ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/aos\/main\/page\/product\/list\?/i then reject_dict(200)
+request if ${clean_home_tools} == true && ${url} ~= /^https:\/\/sns\.amap\.com\/ws\/msgbox\/pull_mp\?/i then reject_dict(200)
+request if ${clean_weather} == true && ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/valueadded\/weather\/v2\?/i then reject_dict(200)
+request if ${clean_taxi} == true && ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/c3frontend\/af-comment\/contentNearbyCard\?/i then reject_dict(200)
+request if ${clean_taxi} == true && ${url} ~= /^https:\/\/m5-zb\.amap\.com\/ws\/boss\/(?:order\/car\/(?:feedback\/get_card_questions|feedback\/viptips|king_toolbox_car_bubble|remark\/satisfactionConf|rights_information)|pay\/web\/paySuccess\/info\/request|tips\/onscene_visual_optimization)/i then reject_dict(200)
+request if ${clean_route_navi} == true && ${url} ~= /^https:\/\/m5-zb\.amap\.com\/ws\/boss\/transportation\/diversion\/resource\/(?:driving|bus_only_refresh)/i then reject_dict(200)
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/shield\/search_poi\/homepage\?/i then response.json.delete("history_tags")
+response if ${clean_taxi} == true && ${url} ~= /^https:\/\/m5-zb\.amap\.com\/ws\/sharedtrip\/taxi\/order_detail_car_tips\?/i then response.json.delete("data.carTips.data.popupInfo")
+
+# --- from: ishowshu-new ---
+# 实时开屏广告、公交签到/导流、打车资源荧光与推荐行程
+request if ${url} ~= /^https:\/\/amap-aos-info-nogw\.amap\.com\/ws\/aos\/alimama\/splash_screen_rt/i then reject_dict(200)
+request if ${clean_route_navi} == true && ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/(?:aos\/activity\/bus\/sign\/task|aos_public_travel\/recommend_plan|boss\/transportation\/diversion\/car_train_all_car)/i then reject_dict(200)
+request if ${clean_taxi} == true && ${url} ~= /^https:\/\/m5-zb\.amap\.com\/ws\/fluorite\/resource/i then reject_dict(200)
+
+[Script]
+# --- from: rucu6-script ---
+# 开屏广告置零
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/valueadded\/alimama\/splash_screen\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with tag="高德开屏广告置零", requires_body=true, timeout=15
+
+# --- from: kelee ---
+# 云控配置、我的页面、首页快捷入口、更多工具、消息会话、搜索角标与联想词
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/shield\/frogserver\/aocs\/updatable\/1\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js", {${clean_home_tools}, ${clean_profile}, ${clean_taxi}, ${clean_poi_detail}, ${clean_route_navi}}) with tag="高德云控配置净化", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/shield\/dsp\/profile\/index\/nodefaasv3\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with enable=${clean_profile}, tag="高德我的页面精简", requires_body=true, timeout=15
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/shield\/scene\/recommend\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with enable=${clean_home_tools}, tag="高德首页快捷入口与搜索词净化", requires_body=true, timeout=15
+response if ${url} ~= /^https:\/\/sns\.amap\.com\/ws\/opc\/tools\/list\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with tag="高德更多工具去红点", requires_body=true, timeout=15
+response if ${url} ~= /^https:\/\/center\.amap\.com\/ws\/amc\/server\/conv\/raise_list\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with tag="高德消息会话净化", requires_body=true, timeout=15
+response if ${url} ~= /^https:\/\/info\.amap\.com\/ws\/(?:c3frontend\/af-search\/search|shield\/search_business\/process\/middleLayer\/sug)\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with tag="高德搜索角标与联想词净化", requires_body=true, timeout=15
+response if ${url} ~= /^https:\/\/(?:info|m5)\.amap\.com\/ws\/shield\/search\/(?:common\/coupon\/info|poi\/detail)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js", {${clean_poi_detail}}) with tag="高德地点详情页平衡净化", requires_body=true, timeout=20
+
+# --- from: rucu6-script ---
+# 首页卡片、路线规划、导航语音、打车、搜索、附近与酒店页净化（融合 ishowshu-new 新版搜索与酒店）
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/faas\/amap-navigation\/(?:card-service-plan-home|main-page)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js", {${clean_home_tools}, ${clean_route_navi}}) with tag="高德首页卡片与规划推广净化", requires_body=true, timeout=15
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/(?:aos\/perception\/publicTravel\/beforeNavi|bus\/plan\/integrate|perception\/drive\/(?:routeInfo|routePlan))(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with enable=${clean_route_navi}, tag="高德路线规划与导航语音净化", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/m5-zb\.amap\.com\/ws\/boss\/(?:car\/order\/content_info|order_web\/friendly_information)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js") with enable=${clean_taxi}, tag="高德打车页与金刚位净化", requires_body=true, timeout=20
+response if ${url} ~= /^https:\/\/m5\.amap\.com\/ws\/(?:c3frontend\/(?:af-(?:hotel|launch)\/page\/main|af-nearby\/nearby)|info_bff\/tradeUnionPortal|shield\/search\/nearbyrec_smart|shield\/search_bff\/hotword|shield\/search_poi\/(?:mps|search\/sp|sug|tips_operation_location))(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/amap/main.js", {${clean_route_navi}}) with tag="高德搜索附近与酒店页净化", requires_body=true, timeout=20
+
+[MITM]
+hostname = ai.amap.com, amap-aos-info-nogw.amap.com, center.amap.com, info.amap.com, m5-zb.amap.com, m5.amap.com, oss.amap.com, sns.amap.com
