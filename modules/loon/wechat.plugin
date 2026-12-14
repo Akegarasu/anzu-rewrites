@@ -1,0 +1,77 @@
+#!name=微信净化与外链解锁
+#!desc=移除微信公众号文章广告、CPS 商品卡、底部相关阅读与大家都在搜，拦截微信内 WebView/WAP 广告（wapad）与遥测域；支持一键切换腾讯广告视频 CDN（拦截小程序/朋友圈视频广告素材，需看激励视频领奖时可切 DIRECT）及可选优量汇开关；内置外部链接限制页解锁（通知直达浏览器或支付宝，修复 iPad/macOS 静默丢通知）。仅解密 3 个精确域名，绝不触碰支付与 MMTLS 通信。
+#!author=Akegarasu (composed from RuCu6, Kelee, zZPiglet, ddgksf2013, zirawell)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/wechat.png
+#!date=2026-12-15
+#!tag=去广告
+
+# =========================================================
+# @id: wechat
+# @origin: composed
+# @upstream[kelee-oa]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Weixin_Official_Accounts_remove_ads.lpx | author=RuCu6,可莉 | role=微信公众号文章去广告核心规则与微信官方图标来源
+# @upstream[ddgksf-link]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ddgksf2013/UnblockURLinWeChat.lpx | author=zZPiglet,ddgksf2013 | role=微信外部链接限制页（weixin110/security.wechat）解锁路由
+# @upstream[ddgksf-link-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ddgksf2013/UnblockURLinWeChat/ddgksf2013_weixin110.js | author=zZPiglet,ddgksf2013 | role=支持 cgiData.links 与本地 Base64URL 解码的外链解锁逻辑蓝本
+# @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/wechat.lpx | author=zirawell | role=微信 WebView 遥测域（badjs/cube.weixinbridge.com）与 /mp/ 广告路径补充
+# @upstream[zirawell-wxmp-gen]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/wechatAppletGeneral.lpx | author=zirawell | role=官方小程序视频广告 CDN（wxsmsdy）与 mp.weixin.qq.com/wapad 通用 WebView 广告拦截参考
+# @fetched-at: 2026-12-15
+# @audited-at: 2026-12-15
+# @local-patches: 拒绝含远程HTML脚本eval()的VirgilClyne/Fries.WeChat、劫持全微信与AS132203走代理的mist_wx_enh、以及MITM支付域payapp.weixin.qq.com/tenpay.com的规则；不拦截dns.weixin.qq.com.cn与dl.wechat.com以免引发加载卡顿；不采用过宽DOMAIN-SUFFIX wxs.qq.com而改为3个精确广告视频CDN并接入select策略开关以兼容激励视频；重写外链解锁脚本剥离80KB第三方库、修复iPad/macOS丢通知与"ture"拼写错误并加$httpClient域名白名单；仅MITM精确3域
+# =========================================================
+
+[Argument]
+# --- local ---
+wx_video_ad = select, "REJECT", "DIRECT", tag=小程序与朋友圈视频广告CDN, desc=默认 REJECT 拦截腾讯广告视频与封面素材；需观看小程序激励视频领奖或公众号视频异常时可一键切为 DIRECT
+block_gdt_ads = select, "DIRECT", "REJECT", tag=腾讯优量汇(广点通)广告域, desc=默认 DIRECT 放行以避免误伤跨 App 激励视频；设为 REJECT 可拦截优量汇素材与上报
+clean_oa_recommend = switch, true, tag=隐藏公众号底部推荐阅读, desc=移除公众号文章底部的相关阅读与推荐瀑布流
+clean_oa_search = switch, true, tag=隐藏公众号大家都在搜, desc=移除公众号文章底部的相关搜索词条
+block_wapad = switch, true, tag=拦截微信内网页与小程序WAP广告, desc=拦截 mp.weixin.qq.com/wapad 广告拉取与曝光上报
+link_unlock = switch, true, tag=外部链接限制解锁, desc=拦截 weixin110 与 security.wechat 限制提示页，弹窗一键跳转浏览器或支付宝
+force_redirect = switch, false, tag=微信内302强制直跳, desc=开启后在微信内通过 302 直接跳转外链（少数站点可能循环跳转，默认关闭仅通知跳转）
+
+[Rule]
+# --- local ---
+# 仅禁用 3 个精确 MITM 域的 QUIC（不触碰 weixin.qq.com 通配，绝不影响音视频通话与 MMTLS）
+AND, ((PROTOCOL, QUIC), (DOMAIN, mp.weixin.qq.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, weixin110.qq.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN, security.wechat.com)), REJECT
+
+# --- from: zirawell-wxmp-gen ---
+# 腾讯小程序/朋友圈视频与封面广告 CDN（通过 select 策略一键切换，避免锁死激励视频）
+DOMAIN, wxsmsdy.video.qq.com, {wx_video_ad}
+DOMAIN, wxsnsdy.wxs.qq.com, {wx_video_ad}
+DOMAIN, wxsnsdythumb.wxs.qq.com, {wx_video_ad}
+
+# --- local ---
+# 腾讯优量汇/广点通（默认 DIRECT 不影响跨 App 激励视频，按需切 REJECT）
+DOMAIN, adsmind.gdtimg.com, {block_gdt_ads}
+DOMAIN, mi.gdt.qq.com, {block_gdt_ads}
+DOMAIN, v.gdt.qq.com, {block_gdt_ads}
+
+# --- from: zirawell ---
+# 微信 WebView 纯遥测上报域
+DOMAIN, badjs.weixinbridge.com, REJECT
+DOMAIN, cube.weixinbridge.com, REJECT
+
+[Rewrite]
+# --- from: kelee-oa ---
+# 微信公众号文章广告、CPS 返佣商品卡与 JS 监控
+request if ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/(?:cps_product_info|getappmsgad|jsmonitor)\?/i then reject_dict(200)
+# 微信公众号底部推荐阅读与相关搜索（独立开关可控）
+request if ${clean_oa_recommend} == true && ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/(?:masonryfeed|relatedarticle)\?/i then reject_dict(200)
+request if ${clean_oa_search} == true && ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/relatedsearchword/i then reject_dict(200)
+
+# --- from: zirawell ---
+# 公众号通用广告与搜索关键词上报
+request if ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/mp\/(?:ad_|advertisement|searchkeywordreport)/i then reject_dict(200)
+
+# --- from: zirawell-wxmp-gen ---
+# 微信内小程序/WebView 通用 WAP 广告（wapad）
+request if ${block_wapad} == true && ${url} ~= /^https:\/\/mp\.weixin\.qq\.com\/wapad\/(?:getaddata\?action=getad|reportaddata\?action=exposure_report)/i then reject(200)
+
+[Script]
+# --- from: ddgksf-link ---
+response if ${link_unlock} == true && ${url} ~= /^https:\/\/(?:weixin110\.qq|security\.wechat)\.com\/cgi-bin\/mmspamsupport-bin\/newredirectconfirmcgi\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/wechat/main.js", {${force_redirect}}) with tag="微信外部链接解锁", requires_body=true, timeout=15
+
+[MITM]
+hostname = mp.weixin.qq.com, security.wechat.com, weixin110.qq.com

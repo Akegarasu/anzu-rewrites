@@ -1791,6 +1791,271 @@
         "allow_warnings": [],
         "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零 eval、零外部网络请求、零持久化存储、零通知弹窗；精确 8 域 MITM。"
       }
+    },
+    {
+      "id": "wechat",
+      "name": "微信净化与外链解锁",
+      "family": "loon",
+      "path": "modules/loon/wechat.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "kelee-oa",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/Weixin_Official_Accounts_remove_ads.lpx",
+          "author": "RuCu6, 可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "微信公众号文章去广告核心规则与微信官方图标来源",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "5fbb442e6178e8647c4a8c5a0c9601a463b4c75f403978e23bc4711f0be3af1b",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ddgksf-link",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ddgksf2013/UnblockURLinWeChat.lpx",
+          "author": "zZPiglet, ddgksf2013",
+          "homepage": "https://github.com/ddgksf2013/Rewrite",
+          "role": "微信外部链接限制页（weixin110/security.wechat）解锁路由",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "4b1f8f024eef590a26643518feef44812f8bd6a973b9feb8de53a229d968196b",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "ddgksf-link-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ddgksf2013/UnblockURLinWeChat/ddgksf2013_weixin110.js",
+          "author": "zZPiglet, ddgksf2013",
+          "homepage": "https://github.com/ddgksf2013/Scripts",
+          "role": "支持 cgiData.links 与本地 Base64URL 解码的外链解锁逻辑蓝本",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "46067f2f84b38afedc9115b881f1d06018feb76a17b949a596fb261abae36a7b",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/wechat.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "微信 WebView 遥测域（badjs/cube.weixinbridge.com）与 /mp/ 广告路径补充",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "76bba2735ddb120a3d66bd92a41f7983b26bc9eb1e20379d8733645c0b33031c",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-wxmp-gen",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/wechatAppletGeneral.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "官方小程序视频广告 CDN（wxsmsdy）与 mp.weixin.qq.com/wapad 通用 WebView 广告拦截参考",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "2d01edeacca9b904660cb69313aae62f52ef91775389e7b3c7dbcf940a3ea4e5",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/wechat/main.js",
+          "from_upstream": "ddgksf-link-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ddgksf2013/UnblockURLinWeChat/ddgksf2013_weixin110.js",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "46067f2f84b38afedc9115b881f1d06018feb76a17b949a596fb261abae36a7b",
+          "patches": [
+            "剥离 80KB 第三方 he 与 js-base64 依赖，改用原生 atob/TextDecoder 与轻量 HTML 实体解码，重写为严格模式 IIFE",
+            "修复上游 Loon 对象 $argument 崩溃、\"ture\" 拼写错误、以及 iPad/macOS 因 /iPhone/.test($loon) 静默丢通知的 Clash 兼容 bug",
+            "为封禁页回退请求 redirecthelpcgi 的 $httpClient.get 补充 weixin110.qq.com/security.wechat.com 域名白名单与超时保护，移除未登记的 archive.org 外链",
+            "采用非贪婪 cgiData 正则与多级安全 JSON 解析，302 强制直跳返回空正文避免附带原 HTML"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/wechat.png",
+          "from_upstream": "kelee-oa",
+          "upstream_url": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Weixin.png",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "c3c9684a96cd3f44f19399fd178d2a503890bd5fe53471087d380a92b8438b01",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "直接拒绝含远程 HTML eval() 的 VirgilClyne/Fries.WeChat、劫持全微信与 AS132203 走代理的 mist_wx_enh、以及 MITM 支付域 payapp.weixin.qq.com/tenpay.com 的规则",
+        "不拦截 dns.weixin.qq.com.cn 与 dl.wechat.com 以免影响加载与热更新；不用过宽 DOMAIN-SUFFIX wxs.qq.com，改为 3 个精确广告视频 CDN 并提供 select 策略开关兼容激励视频",
+        "整合 mp.weixin.qq.com/wapad 通用网页/小程序广告与可选优量汇开关（默认 DIRECT），仅 MITM 精确 3 域"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-15",
+        "mitm_hosts": [
+          "mp.weixin.qq.com",
+          "security.wechat.com",
+          "weixin110.qq.com"
+        ],
+        "allow_network_hosts": [
+          "security.wechat.com",
+          "weixin110.qq.com"
+        ],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零 eval、零剪贴板写入、零持久化存储；$httpClient 仅在封禁链接回退时经白名单校验访问 weixin110.qq.com/security.wechat.com；精确 3 域 MITM，绝不触碰支付域与 MMTLS。"
+      }
+    },
+    {
+      "id": "meituan",
+      "name": "美团生态综合净化",
+      "family": "loon",
+      "path": "modules/loon/meituan.plugin",
+      "origin": "composed",
+      "upstreams": [
+        {
+          "label": "zenmofeishi",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/MT.lpx",
+          "author": "ZenmoFeiShi",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "美团 App 12.x 开屏/底栏/搜索/购物车/我的页核心规则与 HTTPDNS/Shark 防绕过基座",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "912e260b94fa2dc046680dddc1b39f029d433c81ccfc3aab025e85fcc80827c5",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zenmofeishi-script",
+          "kind": "script",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/MT/ZenmoFeiShi_MT.js",
+          "author": "ZenmoFeiShi",
+          "homepage": "https://github.com/ifflagged/Romeo",
+          "role": "美团 App 主净化脚本（开屏/底栏/搜索/热搜/AI角标/购物车/我的页）",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "9a48981f5d1cdac2d7c72c8f1164752ce712113eaf687aeeba2829e78c66308a",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "sooyaaabo",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/MeiTuan.lpx",
+          "author": "sooyaaabo, ZenmoFeiShi",
+          "homepage": "https://loonlab.103516.xyz/Plugin/",
+          "role": "我的页钱包/工具栏可选隐藏项与美团图标来源",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "bae2a76eb16812de7de6e32117fbff6ea6393c1e07bdcb35d49fdcdf6a1fb479",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-app",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/meituan-App.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "应用内更新弹窗、推荐位与纯广告/日志域名规则补充",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "b6db9ee63cf4003f05d921df0749ee777e0614ac057c6f3ad925b654fe6916b3",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-wm",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/meituanwm-App.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "美团外卖 App 开屏广告接口规则",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "e6a24df0846e1544cae53fe3f0dff1bd088aa2914553866bc48d124e93992a64",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-wm-applet",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/meituanwm-Applet.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "美团/外卖小程序弹窗与底栏净化规则参考",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "48d84ef05930acedf71ee8f03e9ba5293d3cec481bb4b66617fb915b9260fa3b",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "zirawell-xiaoxiang",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/xiaoxiang.lpx",
+          "author": "zirawell",
+          "homepage": "https://github.com/zirawell/R-Store",
+          "role": "小象超市开屏与气泡弹窗拦截规则",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "ee1988ae052632956cf02e09fd45281003b213335d2594dc314cbc62a25aa795",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "fmz200-pb",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/MeituanPowerBank.lpx",
+          "author": "fmz200",
+          "homepage": "https://github.com/fmz200/wool_scripts",
+          "role": "美团充电宝小程序广告位拦截规则",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "d55e4a802165169006be9d5144424ca16219918eb2ce87333d1837e0a47a6e2b",
+          "upstream_ref": "main"
+        },
+        {
+          "label": "kelee-wxmp",
+          "kind": "module",
+          "url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/WexinMiniPrograms_Remove_ads.lpx",
+          "author": "可莉",
+          "homepage": "https://hub.kelee.one",
+          "role": "美团餐饮扫码点餐小程序（rms.meituan.com）弹窗清理参考",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "2a6afce2dbeb025577a467979552f7be39b1258136a15b6d5b760082729e6195",
+          "upstream_ref": "main"
+        }
+      ],
+      "assets": [
+        {
+          "kind": "script",
+          "path": "assets/scripts/meituan/main.js",
+          "from_upstream": "zenmofeishi-script",
+          "upstream_url": "https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/MT/ZenmoFeiShi_MT.js",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "9a48981f5d1cdac2d7c72c8f1164752ce712113eaf687aeeba2829e78c66308a",
+          "patches": [
+            "包装为严格模式 IIFE 并接入 clean_tabs/clean_search/clean_feed/hide_mine_tools/clean_miniapp 五项 [Argument] 开关",
+            "修复 mtqxHotRecommend 在缺少 segmentsV2 时提前返回导致漏清 aiSearchBubble 的 bug",
+            "融合 sooyaaabo 的 mine_walletV3/mine_serviceV3 可选隐藏（默认关闭）及美团/外卖小程序 tabbar/all/query 底栏净化（白名单扩展至首页/神券/订单/我的并校验首页与我的存在）"
+          ]
+        },
+        {
+          "kind": "icon",
+          "path": "assets/icons/meituan.png",
+          "from_upstream": "sooyaaabo",
+          "upstream_url": "https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/MeiTuan.png",
+          "fetched_at": "2026-12-15",
+          "upstream_sha256": "091f145bf6676c719dd67a90aeb5cf857dbb82dbe54eea23c38b93a9ba2c0de4",
+          "patches": []
+        }
+      ],
+      "patches": [
+        "剔除上游 32 条易致无网络的腾讯云/华为云/美团 SLB 静态 IP、d.meituan.net 整域封禁（避免破坏定位）、shark-dp/shark-ps 点评与配送域、horn_ios 配置中心置空及阿里 AMDC IP 59.82.113.10",
+        "彻底剔除高敏支付域 npay.meituan.com、全量图片 CDN p*.meituan.net（及含 QX 语法/死代码的 zirawell_meituan.js）与 404 静态 Mock 文件",
+        "将美团 App、美团外卖 App、美团/外卖/充电宝/扫码点餐小程序及小象超市统一收口至单模块，精确 10 域 MITM 并提供 6 项 [Argument] 开关（钱包与工具栏隐藏默认关闭）"
+      ],
+      "audit": {
+        "status": "passed_with_patches",
+        "audited_at": "2026-12-15",
+        "mitm_hosts": [
+          "apimobile.meituan.com",
+          "assistify.meituan.com",
+          "cdb.meituan.com",
+          "feedguess.meituan.com",
+          "mall.meituan.com",
+          "mop.meituan.com",
+          "mt-personalcenter.meituan.com",
+          "rms.meituan.com",
+          "web.meituan.com",
+          "wmapi.meituan.com"
+        ],
+        "allow_network_hosts": [],
+        "allow_warnings": [],
+        "notes": "全部采纳来源经逐行人工与静态审计；零混淆、零 eval、零外部网络请求、零持久化存储、零通知弹窗；零支付域、零图片 CDN、精确 10 域 MITM。"
+      }
     }
   ]
 }

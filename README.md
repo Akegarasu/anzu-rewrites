@@ -28,6 +28,8 @@
 | `weibo-lite` | 微博轻享版去广告 | Loon (`.plugin`) | `composed`（多源整合） | [weibo-lite.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/weibo-lite.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fweibo-lite.plugin) |
 | `baidu-map` | 百度地图基础去广告 | Loon (`.plugin`) | `composed`（纯域名安全版） | [baidu-map.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/baidu-map.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fbaidu-map.plugin) |
 | `amap` | 高德地图纯净去广告 | Loon (`.plugin`) | `composed`（多源整合） | [amap.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/amap.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Famap.plugin) |
+| `wechat` | 微信净化与外链解锁 | Loon (`.plugin`) | `composed`（多源整合） | [wechat.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/wechat.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fwechat.plugin) |
+| `meituan` | 美团生态综合净化 | Loon (`.plugin`) | `composed`（多源整合） | [meituan.plugin](https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/modules/loon/meituan.plugin) | [在 Clash 中安装](clash://install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FAkegarasu%2Fanzu-rewrites%2Fmain%2Fmodules%2Floon%2Fmeituan.plugin) |
 
 ## 目录结构
 

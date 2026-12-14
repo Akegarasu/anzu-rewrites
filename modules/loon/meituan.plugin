@@ -1,0 +1,111 @@
+#!name=美团生态综合净化
+#!desc=统一净化美团 App、美团外卖 App、美团/外卖/充电宝/扫码点餐小程序及小象超市：移除开屏广告、底部视频与小团AI、搜索默认词/热词/热搜与 AI 气泡、购物车横幅/推流、我的页底部推荐及小程序营销弹窗（均由独立开关控制，我的页默认保留钱包与工具栏）。剔除 32 条易致无网络的静态云 IP、d.meituan.net 定位域、horn_ios 配置中心及支付域 npay.meituan.com，收敛至 10 个精确业务域名 MITM；首次生效建议开启后重启或清缓存/重装美团 App。
+#!author=Akegarasu (composed from ZenmoFeiShi, mist-whisper, sooyaaabo, zirawell, fmz200, Kelee)
+#!homepage=https://github.com/Akegarasu/anzu-rewrites
+#!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/meituan.png
+#!date=2026-12-15
+#!tag=去广告
+
+# =========================================================
+# @id: meituan
+# @origin: composed
+# @upstream[zenmofeishi]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/ZenmoFeiShi/MT.lpx | author=ZenmoFeiShi | role=美团 App 12.x 开屏/底栏/搜索/购物车/我的页核心规则与 HTTPDNS/Shark 防绕过基座
+# @upstream[zenmofeishi-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ZenmoFeiShi/MT/ZenmoFeiShi_MT.js | author=ZenmoFeiShi | role=美团 App 主净化脚本（开屏/底栏/搜索/热搜/AI角标/购物车/我的页）
+# @upstream[sooyaaabo]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/sooyaaabo/MeiTuan.lpx | author=sooyaaabo,ZenmoFeiShi | role=我的页钱包/工具栏可选隐藏项与美团图标来源
+# @upstream[zirawell-app]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/meituan-App.lpx | author=zirawell | role=应用内更新弹窗、推荐位与纯广告/日志域名规则补充
+# @upstream[zirawell-wm]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/meituanwm-App.lpx | author=zirawell | role=美团外卖 App 开屏广告接口规则
+# @upstream[zirawell-wm-applet]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/meituanwm-Applet.lpx | author=zirawell | role=美团/外卖小程序弹窗与底栏净化规则参考
+# @upstream[zirawell-xiaoxiang]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/xiaoxiang.lpx | author=zirawell | role=小象超市开屏与气泡弹窗拦截规则
+# @upstream[fmz200-pb]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/fmz200/MeituanPowerBank.lpx | author=fmz200 | role=美团充电宝小程序广告位拦截规则
+# @upstream[kelee-wxmp]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/Kelee/WexinMiniPrograms_Remove_ads.lpx | author=可莉 | role=美团餐饮扫码点餐小程序（rms.meituan.com）弹窗清理参考
+# @fetched-at: 2026-12-15
+# @audited-at: 2026-12-15
+# @local-patches: 剔除上游32条易致无网络的腾讯云/华为云/美团SLB静态IP、d.meituan.net整域封禁（防破坏定位）、shark-dp/shark-ps点评与配送域、horn_ios配置中心置空、阿里AMDC IP 59.82.113.10、高敏支付域npay.meituan.com及p*.meituan.net图片CDN MITM；将index/aggregate静态404 Mock替换为原生response.json.delete；修复mtqxHotRecommend缺segmentsV2漏清aiSearchBubble的bug；将钱包与工具栏隐藏设为默认关闭的独立开关；精确收敛至10个业务域名MITM
+# =========================================================
+
+[Argument]
+# --- local ---
+clean_tabs = switch, true, tag=精简底部导航栏, desc=隐藏美团 App 底部视频与小团AI标签，并精简美团/外卖小程序底栏（保留首页/神券/订单/我的）
+clean_search = switch, true, tag=净化搜索热词与AI气泡, desc=清空搜索默认词、热词榜、热搜推荐及 AI 助手角标
+clean_feed = switch, true, tag=移除购物车与我的页推流, desc=清除购物车顶部横幅、底部推荐流及我的页面底部推荐
+hide_mine_tools = switch, false, tag=隐藏我的页钱包与工具栏, desc=隐藏我的页面中的钱包与服务工具栏入口（默认关闭以保留正常功能）
+block_update = switch, true, tag=屏蔽应用内更新弹窗, desc=拦截美团 App 内置版本更新检测提示
+clean_miniapp = switch, true, tag=净化美团系小程序与小象超市, desc=移除美团/外卖/充电宝/扫码点餐小程序及小象超市的开屏与营销弹窗
+
+[Rule]
+# --- local ---
+# 禁用 QUIC 强制降级 TCP HTTPS，防止流量绕过 MITM
+AND, ((PROTOCOL, QUIC), (DOMAIN-SUFFIX, meituan.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN-SUFFIX, meituan.net)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN-SUFFIX, sankuai.com)), REJECT
+DOMAIN-WILDCARD, mquic-*.meituan.com, REJECT
+
+# --- from: zenmofeishi ---
+# 禁用美团 HTTPDNS 与专用直连 IP（剔除 32 条高风险云/SLB 静态 IP 防无网络）
+DOMAIN, httpdns.meituan.com, REJECT
+DOMAIN, httpdnsvip.meituan.com, REJECT
+DOMAIN, httpdnsmultiapi.meituan.com, REJECT
+DOMAIN, httpdnsmultiapivip.meituan.com, REJECT
+DOMAIN, dnspod.meituan.httpdns.qcloud.com, REJECT
+DOMAIN, dnspod.meituan.httpdns.start.qcloud.com, REJECT
+IP-CIDR, 103.37.155.60/32, REJECT, no-resolve
+
+# 促使美团/外卖 App 绕过私有 Shark 长连接回退标准 HTTPS（保留点评 shark-dp 与配送 shark-ps）
+DOMAIN, shark-mt.meituan.com, REJECT
+DOMAIN, shark-default.meituan.com, REJECT
+DOMAIN, shark-wm.sankuai.com, REJECT
+
+# --- from: zirawell-app ---
+# 纯广告与遥测日志域（不拦 d.meituan.net 避免影响定位 SDK）
+DOMAIN-SUFFIX, mads.meituan.com, REJECT
+DOMAIN-SUFFIX, ad.e.waimai.sankuai.com, REJECT
+DOMAIN-SUFFIX, report.meituan.com, REJECT
+DOMAIN-SUFFIX, dreport.meituan.net, REJECT
+DOMAIN-SUFFIX, analytics.meituan.net, REJECT
+DOMAIN-SUFFIX, wmlog.meituan.com, REJECT
+DOMAIN, hlx.meituan.com, REJECT
+
+[Rewrite]
+# --- from: zirawell-app ---
+# 美团 App 版本更新弹窗与统一推荐位
+request if ${block_update} == true && ${url} ~= /^https:\/\/apimobile\.meituan\.com\/appupdate(?:\?|\/|$)/i then reject_dict(200)
+request if ${clean_feed} == true && ${url} ~= /^https:\/\/apimobile\.meituan\.com\/group\/v\d+\/recommend\/unity\/recommends(?:\?|$)/i then reject_dict(200)
+
+# --- from: zirawell-wm ---
+# 美团外卖 App 开屏广告
+request if ${url} ~= /^https:\/\/wmapi\.meituan\.com\/api\/v\d+\/(?:loadInfo|openscreen|startpicture)(?:\?|$)/i then reject_dict(200)
+
+# --- from: zirawell-wm-applet ---
+# 美团/外卖小程序弹窗与一分购推广（不碰 npay.meituan.com 与 couponInfo）
+response if ${clean_miniapp} == true && ${url} ~= /^https:\/\/web\.meituan\.com\/api\/miniprogram\/index\/aggregate(?:\?|$)/i then response.json.delete("data.oneCentBuy")
+request if ${clean_miniapp} == true && ${url} ~= /^https:\/\/web\.meituan\.com\/(?:api\/miniprogram\/(?:my\/(?:novelZone|resources)|index\/(?:popWindow|cust\/arenaResult))|newUser\/returnMoney\/popWindow)(?:\?|$)/i then reject_dict(200)
+
+# --- from: fmz200-pb ---
+# 美团充电宝小程序广告位
+request if ${clean_miniapp} == true && ${url} ~= /^https:\/\/cdb\.meituan\.com\/marketing\/source\/getPageSlotList(?:\?|$)/i then reject_dict(200)
+
+# --- from: kelee-wxmp ---
+# 美团餐饮扫码点餐小程序（rms.meituan.com）弹窗与浮窗
+request if ${clean_miniapp} == true && ${url} ~= /^https:\/\/rms\.meituan\.com\/api\/v\d+\/rmsmina\/c\/selectpopuptoshow(?:\?|$)/i then reject_dict(200)
+response if ${clean_miniapp} == true && ${url} ~= /^https:\/\/rms\.meituan\.com\/api\/v\d+\/rmsmina\/c\/queryShopPortalInfo\?/i then response.json.delete("data.popUpWindows")
+response if ${clean_miniapp} == true && ${url} ~= /^https:\/\/rms\.meituan\.com\/api\/v\d+\/rmsmina\/c\/queryPortalInfo(?:\?|$)/i then response.json.jq("if type == \"object\" and (.data | type) == \"object\" and (.data.modules | type) == \"array\" then .data.modules |= map(select(type != \"object\" or (((.data | type) != \"object\" or .data.advType != true) and .name != \"float-window\"))) else . end")
+
+# --- from: zirawell-xiaoxiang ---
+# 小象超市 App 开屏与气泡弹窗
+request if ${clean_miniapp} == true && ${url} ~= /^https:\/\/mall\.meituan\.com\/api\/c\/homepage\/(?:splash|bubble\/operate\/info)(?:\?|$)/i then reject_dict(200)
+
+[Script]
+# --- from: zenmofeishi-script ---
+response if ${url} ~= /^https:\/\/mop\.meituan\.com\/api\/entryModule\/startupPicture/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js") with tag="美团开屏广告净化", requires_body=true, timeout=15
+response if ${clean_tabs} == true && ${url} ~= /^https:\/\/apimobile\.meituan\.com\/aggroup\/indexTab/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js", {${clean_tabs}}) with tag="美团底部导航栏精简", requires_body=true, timeout=15
+response if ${clean_feed} == true && ${url} ~= /^https:\/\/feedguess\.meituan\.com\/lycoris\/scene\/(?:gwc_feed1_2265|personalcenter_2154)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js", {${clean_feed}}) with tag="美团购物车与我的页推流清理", requires_body=true, timeout=15
+response if (${clean_feed} == true || ${hide_mine_tools} == true) && ${url} ~= /^https:\/\/mt-personalcenter\.meituan\.com\/usercenter\/display/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js", {${clean_feed}, ${hide_mine_tools}}) with tag="美团我的页面净化", requires_body=true, timeout=15
+response if ${clean_search} == true && ${url} ~= /^https:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/(?:defaultword|hotword\/city\/divide\/hotrecommend\/)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js", {${clean_search}}) with tag="美团搜索热词与AI气泡净化", requires_body=true, timeout=15
+response if ${clean_search} == true && ${url} ~= /^https:\/\/assistify\.meituan\.com\/assistant\/getAppClientHornConfig/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js", {${clean_search}}) with tag="美团AI助手角标清理", requires_body=true, timeout=15
+response if ${clean_feed} == true && ${url} ~= /^https:\/\/mop\.meituan\.com\/mop\/entry\/shoppingCartEntry/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js", {${clean_feed}}) with tag="美团购物车顶部横幅清理", requires_body=true, timeout=15
+
+# --- from: zirawell-wm-applet ---
+response if ${clean_miniapp} == true && ${clean_tabs} == true && ${url} ~= /^https:\/\/web\.meituan\.com\/api\/miniprogram\/tabbar\/all\/query/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/meituan/main.js", {${clean_miniapp}, ${clean_tabs}}) with tag="美团小程序底栏精简", requires_body=true, timeout=15
+
+[MITM]
+hostname = apimobile.meituan.com, assistify.meituan.com, cdb.meituan.com, feedguess.meituan.com, mall.meituan.com, mop.meituan.com, mt-personalcenter.meituan.com, rms.meituan.com, web.meituan.com, wmapi.meituan.com
