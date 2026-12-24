@@ -1,9 +1,9 @@
 #!name=小红书综合净化
-#!desc=去开屏/信息流/搜索/详情页/弹窗广告，移除图片、视频、实况及评论区水印，解除保存与复制限制，支持首页时间显示、画质增强、评论表情包转图与可选屏蔽视频/热点（仅国区 5 域名 MITM）。
+#!desc=禁用 GSLB/Dual-Link/Cronet QUIC 绕过，去开屏/信息流/搜索/详情页/弹窗广告，移除图片、视频、实况及评论区水印，解除保存与复制限制，支持首页时间显示、画质增强、评论表情包转图与可选屏蔽视频/热点（仅国区 7 精确域名 MITM）。
 #!author=Akegarasu (composed from mist-whisper, RuCu6, fmz200, sooyaaabo, ishowshu, zirawell, meichiny, ccyykk666)
 #!homepage=https://github.com/Akegarasu/anzu-rewrites
 #!icon=https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/icons/xiaohongshu.png
-#!date=2026-12-12
+#!date=2026-12-24
 #!tag=去广告
 
 # =========================================================
@@ -19,8 +19,8 @@
 # @upstream[zirawell]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/Loon/zirawell/xiaohongshu.lpx | author=zirawell | role=追踪/广告域名与更新检查弹窗拦截
 # @upstream[ccyykk666-script]: https://raw.githubusercontent.com/ifflagged/Romeo/main/Modules/JavaScript/ccyykk666/rednote_video_filter/ccyykk666_rednote_watermark.js | author=ccyykk666 | role=有界TTL持久化缓存设计参考
 # @fetched-at: 2026-12-12
-# @audited-at: 2026-12-12
-# @local-patches: 剔除混淆源ddgksf2013/Ads与IP分流规则；剥离9.5KB Env()垫片；修复Loon对象传参与多脚本homefeed冲突；合并所有增强项为[Argument]可控开关；仅保留国区5个精确MITM域名
+# @audited-at: 2026-12-24
+# @local-patches: 剔除混淆源ddgksf2013/Ads与IP分流规则；剥离9.5KB Env()垫片；修复Loon对象传参与多脚本homefeed冲突；合并所有增强项为[Argument]可控开关；2026-12-24 适配小红书 9.59 实测抓包：清空 gslb/domainNew 并关闭 switch_config 中的 Cronet QUIC/Dual-Link/GSLB 竞速防绕过，修复 splash_config 毫秒时间戳与 splash_online_decision、v4 search/trending 双层 data 嵌套及 search.xiaohongshu.com 搜索底纹，从 detailfeed/preload 提取无水印视频流并补全 long_press_share_info 与 image_viewer_actions 保存解锁，仅保留国区 7 个精确 MITM 域名
 # =========================================================
 
 [Argument]
@@ -37,6 +37,7 @@ block_update = switch, true, tag=屏蔽应用内更新弹窗, desc=阻止小红�
 # --- from: sooyaaabo ---
 # 禁用 QUIC 防止 HTTPS 流量绕过解密
 AND, ((PROTOCOL, QUIC), (DOMAIN-SUFFIX, xiaohongshu.com)), REJECT
+AND, ((PROTOCOL, QUIC), (DOMAIN-SUFFIX, xhscdn.com)), REJECT
 DOMAIN, ads-img-al.xhscdn.com, REJECT
 DOMAIN, ads-img-qc.xhscdn.com, REJECT
 DOMAIN, ads-video-al.xhscdn.com, REJECT
@@ -51,60 +52,72 @@ DOMAIN, trace.rtbasia.com, REJECT
 DOMAIN-KEYWORD, ads-splash-i, REJECT
 
 [Rewrite]
+# --- local ---
+# 清空 GSLB 核心 API 域名直连 IP 列表（保留 /api/httpdns/v1/domains 图片 CDN 调度），防止绕过 Clash MITM
+response if ${url} ~= /^https?:\/\/gslb\.xiaohongshu\.com\/api\/gslb\/v\d+\/domain/i then response.json.replace("data", `[]`)
+
+# 9.59 开屏在线竞价决策与新版搜索底纹/商品推广词清理
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system_service\/splash_online_decision/i then response.json.replace(["data.ads_id", "data.track_id", "data.track_url"], [`"-1"`, `""`, `""`])
+response if ${url} ~= /^https?:\/\/search\.xiaohongshu\.com\/api\/search\/fls\/placeholder/i then response.json.replace("data.placeholder", `[]`)
+
 # --- from: rucu6 ---
 # 评论区图片水印
 request if ${url} ~= /^https?:\/\/ci\.xiaohongshu\.com\/system_config\/watermark/i then reject_img(200)
 
 # 惊喜弹窗与营销触发
 request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/surprisebox\/(?:get_style|open|submit_action)/i then reject_dict(200)
-request if ${url} ~= /^https?:\/\/www\.xiaohongshu\.com\/api\/marketing\/box\/trigger\?/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/www\.xiaohongshu\.com\/api\/marketing\/box\/trigger(?:\?|$)/i then reject_dict(200)
 
-# 引导横幅与广告资源
-request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:guide\/(?:user_banner|user_guide|home_guide)|note\/guide\?|note\/detailfeed\/preload\?)/i then reject_dict(200)
-request if ${url} ~= /^https?:\/\/www\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:ads\/(?:resource|apple\/record)|tag\/ads_engage|hey\/\w+\/hey_gallery)/i then reject_dict(200)
+# 引导横幅、广告资源与归因上报（保留 note/detailfeed/preload 供脚本提取无水印视频流）
+request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:guide\/(?:user_banner|user_guide|home_guide)|note\/guide(?:\?|$))/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/www\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:ads\/(?:resource|apple\/record)|tag\/ads_engage|attribution\/appsflyer|hey\/\w+\/hey_gallery)/i then reject_dict(200)
 
-# 搜索页净化（原生 JSON 改写，免 JS 启动开销）
+# 搜索页净化（原生 JSON 改写，兼容 v3 平铺与 9.59 v4 data.data 嵌套）
 response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/search\/banner_list(?:\?|$)/i then response.json.replace("data", `{}`)
 response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/search\/hot_list(?:\?|$)/i then response.json.replace("data.items", `[]`)
 response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/search\/hint(?:\?|$)/i then response.json.replace("data.hint_words", `[]`)
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/search\/trending\?/i then response.json.replace(["data.queries", "data.hint_word"], [`[]`, `{}`])
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/search\/trending(?:\?|$)/i then response.json.replace(["data.queries", "data.hint_word", "data.data.queries", "data.data.hint_word"], [`[]`, `{}`, `[]`, `{}`])
 
 # --- from: ishowshu ---
 request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:content\/navigator|ads\/resource)/i then reject_dict(200)
 request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/im\/v\d+\/get_banner_list/i then reject_dict(200)
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v5\/recommend\/user\/explore/i then response.json.replace("data", `[]`)
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/recommend\/user\/explore/i then response.json.replace("data", `[]`)
 
 # --- from: mist-whisper ---
 # 长按图片去除“搜同款”
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/note\/longpress/i then response.json.jq("del(.data.image_press_result.anchor_detail)")
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/note\/longpress/i then response.json.jq("del(.data.image_press_result.anchor_detail)")
 
 # --- from: zirawell ---
 # 应用内更新检查弹窗（受开关控制）
 request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/nike\/v\d+\/update\/check/i && ${block_update} == true then reject_dict(200)
 
 [Script]
+# --- local ---
+# 禁用 9.59 switch_config 中的 Cronet QUIC / Dual-Link / GSLB 直连 IP 竞速，彻底防止中途绕过 MITM
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system\/switch_config(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书禁用QUIC与直连绕过", requires_body=true, timeout=20
+
 # --- from: rucu6 ---
 # 界面整体配置与开屏广告
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system\/service\/ui\/config\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书界面配置清理", requires_body=true, timeout=20
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system_service\/config\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书系统配置清理", requires_body=true, timeout=20
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system_service\/splash_config/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书开屏广告屏蔽", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system\/service\/ui\/config(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书界面配置清理", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system_service\/config(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书系统配置清理", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/system_service\/splash_config(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书开屏广告屏蔽", requires_body=true, timeout=20
 
 # --- from: mist-whisper ---
 # 详情页小部件、AI 贴纸与推荐用户
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:note\/widgets|user\/followings\/followfeed)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书详情部件与关注净化", requires_body=true, timeout=20
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/recommend\/user\/follow_recommend\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书推荐用户清理", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:note\/widgets|user\/followings\/followfeed)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书详情部件与关注净化", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/recommend\/user\/follow_recommend(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书推荐用户清理", requires_body=true, timeout=20
 
 # 首页、关注与搜索信息流净化（含发布时间/可选视频与热点过滤）
-response if ${url} ~= /^https?:\/\/(?:edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:followfeed|homefeed)\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书信息流净化", requires_body=true, timeout=20
-response if ${url} ~= /^https?:\/\/(?:so|edith)\.xiaohongshu\.com\/api\/sns\/v\d+\/search\/notes\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书搜索结果净化", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/(?:edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:followfeed|homefeed)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书信息流净化", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/(?:so|edith)\.xiaohongshu\.com\/api\/sns\/v\d+\/search\/notes(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书搜索结果净化", requires_body=true, timeout=20
 
-# 图文、实况照片与视频去水印、画质增强与解除下载限制
-response if ${url} ~= /^https?:\/\/(?:edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d+\/note\/(?:imagefeed|feed|live_photo\/save)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书图文与实况去水印", requires_body=true, timeout=20
-response if ${url} ~= /^https?:\/\/(?:edith|rec|www)\.xiaohongshu\.com\/api\/sns\/(?:v3\/note\/videofeed|v4\/note\/videofeed|v10\/note\/video\/save)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书视频去水印", requires_body=true, timeout=20
+# 图文、详情预加载与实况照片去水印、画质增强与解除下载限制
+response if ${url} ~= /^https?:\/\/(?:edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d+\/note\/(?:imagefeed|feed|detailfeed\/preload|live_photo\/save)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书图文与实况去水印", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/(?:edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d+\/(?:note\/videofeed|note\/video\/save|feed)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书视频去水印", requires_body=true, timeout=20
 
 # 评论区去水印、表情包转图与视频/实况保存
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/(?:v5\/note\/comment\/list|v3\/note\/comment\/sub_comments)\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书评论区去水印", requires_body=true, timeout=20
-response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/interaction\/comment\/video\/download\?/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书评论视频无水印下载", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/note\/comment\/(?:list|sub_comments)(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书评论区去水印", requires_body=true, timeout=20
+response if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d+\/interaction\/comment\/video\/download(?:\?|$)/i then script("https://raw.githubusercontent.com/Akegarasu/anzu-rewrites/main/assets/scripts/xiaohongshu/main.js", {${feed_time}, ${block_video}, ${block_hot}, ${emoji_to_pic}, ${image_quality}, ${remove_search_highlight}}) with tag="小红书评论视频无水印下载", requires_body=true, timeout=20
 
 [MITM]
-hostname = ci.xiaohongshu.com, edith.xiaohongshu.com, rec.xiaohongshu.com, so.xiaohongshu.com, www.xiaohongshu.com
+hostname = ci.xiaohongshu.com, edith.xiaohongshu.com, gslb.xiaohongshu.com, rec.xiaohongshu.com, search.xiaohongshu.com, so.xiaohongshu.com, www.xiaohongshu.com

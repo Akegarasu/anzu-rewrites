@@ -127,7 +127,8 @@
             "融合 RuCu6 的 ui/config 侧边栏、widgets_nbb/ncb、has_related_goods 及 v4 视频流广告过滤，并融合 meichiny 标题前精确时间模式",
             "吸收 ccyykk666 有界缓存与 1 小时 TTL 策略，防止持久化存储膨胀，并统一使用 anzu.xhs.* 键前缀",
             "修复 Loon 对象传参 $argument 解析，将首页时间模式、画质增强、表情包转图、屏蔽视频、屏蔽热点、去评论搜索高亮全部改为可控开关",
-            "修复子评论视频无水印提取、原图 PNG 字段级替换防跨对象吞图，以及 null 广告字段防误杀，移除无用的 fmz200 字段改名与伪造 author 标签"
+            "修复子评论视频无水印提取、原图 PNG 字段级替换防跨对象吞图，以及 null 广告字段防误杀，移除无用的 fmz200 字段改名与伪造 author 标签",
+            "2026-12-24 适配小红书 iOS 9.59 抓包：新增 switch_config 清理关闭 ios_crn_quic_param/ios_network_duallink_config/ios_ep_quality_evaluator_v2/ios_connection_keepalive，修复 splash_config 13 位毫秒时间戳与 bidding_ads，新增 detailfeed/preload 无水印视频流采集，补齐 long_press_share_info 与 image_viewer_actions 保存解锁，并去除路由硬编码版本号"
           ]
         },
         {
@@ -142,24 +143,26 @@
       ],
       "patches": [
         "直接排除含 536 个 _0x 混淆标识符的 ddgksf2013/XiaoHongShuAds",
-        "剔除 mist-whisper 的 IP 属地代理分流规则（URL-REGEX PROXY）与 ishowshu 中偏激进的 gslb/mediacloud/fe/lng 封禁",
-        "仅保留国区 xiaohongshu.com 的 5 个精确 MITM 域名，不纳入 rnote.com",
-        "搜索页 4 接口、弹窗、长按去搜同款与探索推荐优先采用新版 Loon 原生 Rewrite/JQ，免 JS 启动开销",
+        "剔除 mist-whisper 的 IP 属地代理分流规则（URL-REGEX PROXY）与 ishowshu 中偏激进的 mediacloud/fe/lng 封禁",
+        "2026-12-24 适配小红书 iOS 9.59 实测抓包：新增 gslb.xiaohongshu.com/api/gslb/v\\d+/domain 清空直连 IP（保留 /api/httpdns/v1/domains 图片 CDN）并配合 switch_config 关闭 Cronet QUIC/Dual-Link/GSLB 竞速与 xhscdn.com QUIC 拦截，彻底修复核心 API 绕过 MITM",
+        "2026-12-24 补齐 splash_online_decision 在线开屏决策、search.xiaohongshu.com/api/search/fls/placeholder 搜索底纹、v4 search/trending 双层 data.data 嵌套与 attribution/appsflyer 拦截；放行 note/detailfeed/preload 供脚本提取无水印视频原流，仅保留国区 7 个精确 MITM 域名",
         "统一为单脚本入口避免 homefeed 多脚本覆盖冲突，并通过 Loon [Argument] 提供 7 项可视化设置开关"
       ],
       "audit": {
         "status": "passed_with_patches",
-        "audited_at": "2026-12-12",
+        "audited_at": "2026-12-24",
         "mitm_hosts": [
           "ci.xiaohongshu.com",
           "edith.xiaohongshu.com",
+          "gslb.xiaohongshu.com",
           "rec.xiaohongshu.com",
+          "search.xiaohongshu.com",
           "so.xiaohongshu.com",
           "www.xiaohongshu.com"
         ],
         "allow_network_hosts": [],
         "allow_warnings": [],
-        "notes": "全部采纳来源经逐行人工与静态审计；剥离 Env() 后零外部网络请求、零通知弹窗、零 $persistentStore.remove()；仅国区 5 精确域名 MITM。"
+        "notes": "全部采纳来源经逐行人工与静态审计；剥离 Env() 后零外部网络请求、零通知弹窗、零 $persistentStore.remove()；2026-12-24 结合小红书 iOS 9.59 实测抓包新增 gslb.xiaohongshu.com 与 search.xiaohongshu.com（共 7 个国区精确 MITM 域名）以消除 GSLB/QUIC 绕过与新版搜索底纹广告。"
       }
     },
     {
